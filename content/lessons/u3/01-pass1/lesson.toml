@@ -1,0 +1,57 @@
+id = "u3-01-pass1"
+order = 1
+title = { "zh-TW" = "Pass 1：位址與符號表", en = "Pass 1: addresses and the symbol table" }
+summary = { "zh-TW" = "LOCCTR 如何決定每一行的位址，SYMTAB 怎麼長出來。", en = "How LOCCTR assigns addresses and SYMTAB grows." }
+panels = ["process", "assembler"]
+
+[[steps]]
+type = "read"
+section = "intro"
+program = "pass1.asm"
+
+[[steps]]
+type = "read"
+section = "replay"
+program = "pass1.asm"
+
+[[steps]]
+type = "predict"
+section = "predict-buffer"
+program = "pass1.asm"
+answer = { symbol_address = "BUFFER" }
+explain = "predict-buffer-explain"
+
+[[steps]]
+type = "predict"
+section = "predict-length"
+program = "pass1.asm"
+answer = { program_length = true }
+explain = "predict-length-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-two-passes"
+program = "pass1.asm"
+choices = [
+  { "zh-TW" = "因為一遍讀不完整個檔案", en = "Because one pass cannot read the whole file" },
+  { "zh-TW" = "因為指令可能用到後面才定義的標籤，第一遍還不知道它的位址", en = "Because an instruction may use a label defined later, whose address is unknown at first" },
+  { "zh-TW" = "因為第二遍要檢查第一遍有沒有算錯", en = "Because the second pass checks the first one" },
+  { "zh-TW" = "因為 SIC 的規定", en = "Because SIC requires it" },
+]
+answer = 1
+explain = "quiz-two-passes-explain"
+
+[[steps]]
+type = "exercise"
+section = "task"
+starter = "starter.asm"
+solution = "solution.asm"
+hints = ["hint-1", "hint-2"]
+static = [
+  { type = "symbol", symbol = "NAME", equals = 0x1042 },
+  { type = "symbol", symbol = "LAST", equals = 0x104A },
+  { type = "program_length", equals = 0x4D },
+]
+
+[[steps.runs]]
+checks = [{ type = "halts" }]

@@ -14,6 +14,7 @@ from cpusim.lessons.content import load_units, referenced_sections
 
 ROOT = Path(__file__).resolve().parents[3] / "content" / "lessons"
 STEP_TYPES = {"read", "watch", "predict", "quiz", "exercise"}
+ASSEMBLY_ANSWERS = {"symbol_address", "object_code_line", "program_length"}
 
 UNITS = load_units(ROOT) if ROOT.exists() else []
 LESSONS = [lesson for unit in UNITS for lesson in unit["lessons"]]
@@ -54,9 +55,20 @@ def test_lesson(lesson):
             for note in step.get("notes", []):
                 assert note["line"] in lines, f"{where}: note on a non-instruction line"
         if step["type"] == "predict":
-            assert step["stop_at_line"] in lines, f"{where}: stop_at_line is not an instruction"
             answer = step["answer"]
-            assert len(answer.keys() & {"register", "symbol", "cc"}) == 1, where
+            kinds = answer.keys() & {"register", "symbol", "cc", *ASSEMBLY_ANSWERS}
+            assert len(kinds) == 1, where
+            if kinds <= {"register", "symbol", "cc"}:
+                assert step["stop_at_line"] in lines, f"{where}: stop_at_line is not an instruction"
+            else:  # answered from the assembly: the referenced thing must exist
+                result = assemble(lesson.program(program))
+                if "symbol_address" in answer:
+                    assert answer["symbol_address"].upper() in result.symbols, where
+                if "object_code_line" in answer:
+                    codes = {line.lineno: line.object_code for line in result.listing}
+                    assert codes.get(answer["object_code_line"]), f"{where}: line has no object code"
+        if step.get("program") and step["type"] in ("read", "quiz"):
+            assert assemble(lesson.program(step["program"])).ok, f"{where}: program does not assemble"
         if step["type"] == "quiz":
             assert 0 <= step["answer"] < len(step["choices"]), where
             for choice in step["choices"]:

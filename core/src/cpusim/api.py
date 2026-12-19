@@ -19,7 +19,7 @@ from collections.abc import Callable
 from typing import Any
 
 from . import __version__, webmachine
-from .isa import IllegalInstruction, available_isas
+from .isa import available_isas
 from .microarch import available_microarchs
 from .session import Session
 
@@ -36,6 +36,7 @@ class Api:
         self.session = Session(isa=isa, microarch=microarch)
         self._object_code: str | None = None
         self._input_text = ""
+        self._load_address: int | None = None
         webmachine.attach_devices(self.session)
         self._shadow = b""
 
@@ -60,6 +61,7 @@ class Api:
         return {
             "hello": self.hello,
             "assemble": self.assemble,
+            "load": self.load,
             "reset": self.reset,
             "step": self.step,
             "run": self.run,
@@ -84,13 +86,27 @@ class Api:
             "devices": {"input": INPUT_DEVICE, "output": OUTPUT_DEVICE},
         }
 
-    def assemble(self, source: str) -> dict[str, Any]:
-        """Assemble; on success load the program. Returns the assembly result and a view."""
+    def assemble(self, source: str, load_address: int | None = None) -> dict[str, Any]:
+        """
+        Assemble; on success load the program (relocated to ``load_address`` if
+        given). Returns the assembly result with its pass-by-pass ``process``,
+        the loader's steps (``load``) and a view.
+        """
         result = self.session.assemble(source, load=False)
+        load = None
         if result.ok:
             self._object_code = result.object_code
-            self._reload()
-        return {"assembly": result.to_dict(), "view": self._view(full=result.ok)}
+            self._load_address = load_address
+            load = self._reload()
+        assembly = {**result.to_dict(), "process": result.process()}
+        return {"assembly": assembly, "load": load, "view": self._view(full=result.ok)}
+
+    def load(self, load_address: int | None = None) -> dict[str, Any]:
+        """Reload the last assembled program at ``load_address`` (None: as assembled)."""
+        if not self._object_code:
+            raise ValueError("Nothing has been assembled yet.")
+        self._load_address = load_address
+        return {"load": self._reload(), "view": self._view(full=True)}
 
     def reset(self) -> dict[str, Any]:
         """Back to the state right after loading the last assembled program."""
@@ -101,7 +117,7 @@ class Api:
         before = self.session.microarch.retired
         try:
             self.session.step(n)
-        except IllegalInstruction as e:
+        except webmachine.FAULTS as e:
             return self._fault(e, before)
         return {**self._view(), "executed": self.session.microarch.retired - before}
 
@@ -109,7 +125,7 @@ class Api:
         before = self.session.microarch.retired
         try:
             result = self.session.run(max_steps=max_steps, fast=fast)
-        except IllegalInstruction as e:
+        except webmachine.FAULTS as e:
             return self._fault(e, before)
         return {**self._view(), "reason": result.reason, "executed": result.steps}
 
@@ -160,8 +176,11 @@ class Api:
 
     # --- Helpers ---
 
-    def _reload(self) -> None:
-        webmachine.prepare(self.session, self._object_code, self._input_text)
+    def _reload(self) -> dict[str, Any] | None:
+        result = webmachine.prepare(
+            self.session, self._object_code, self._input_text, self._load_address
+        )
+        return result.to_dict() if result else None
 
     def _view(self, full: bool = False) -> dict[str, Any]:
         session = self.session

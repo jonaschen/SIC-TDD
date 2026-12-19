@@ -33,7 +33,12 @@ export interface Actual {
   registers: Record<string, number>;
   readWord(symbol: string): number | null;
   cc: string;
+  symbols?: Record<string, number>; // from the assembly
+  objectCode?: Record<number, string>; // line -> hex
+  programLength?: number;
 }
+
+const normaliseHex = (text: string) => text.replace(/[\s_^]/g, "").replace(/^0x/i, "").toUpperCase();
 
 export interface Verdict {
   valid: boolean; // the input could be parsed
@@ -45,6 +50,18 @@ export function judge(answer: PredictAnswer, input: string, actual: Actual): Ver
   if (answer.cc) {
     const cc = parseCc(input);
     return { valid: cc !== null, correct: cc === actual.cc, expected: actual.cc };
+  }
+  if (answer.object_code_line !== undefined) {
+    const expected = actual.objectCode?.[answer.object_code_line] ?? "";
+    const guess = normaliseHex(input);
+    return { valid: /^[0-9A-F]+$/.test(guess), correct: guess === expected, expected };
+  }
+  if (answer.symbol_address !== undefined || answer.program_length) {
+    const value = answer.program_length ? actual.programLength : actual.symbols?.[answer.symbol_address!.toUpperCase()];
+    const format = answer.format ?? "hex";
+    const guess = parseNumber(input, format);
+    const expected = formatExpected(value ?? 0, format);
+    return { valid: guess !== null, correct: guess === value, expected };
   }
   const value = answer.register !== undefined ? actual.registers[answer.register] : actual.readWord(answer.symbol!);
   const expected = formatExpected(value ?? 0, answer.format ?? "dec");

@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from .pass_one import AssemblyError, PassOne, SourceLine
-from .pass_two import PassTwo
+from .pass_two import PassTwo, PassTwoStep
 
 
 @dataclass
@@ -19,6 +19,7 @@ class ListingLine:
     object_code: str  # hex, empty if the statement generates no code
     source: str
     symbol_added: bool = False
+    size: int = 0  # bytes the statement occupies (LOCCTR increment)
 
 
 @dataclass
@@ -31,6 +32,8 @@ class AssemblyResult:
     start: int = 0
     length: int = 0
     entry: int = 0
+    relocatable: bool = False
+    pass_two: list[PassTwoStep] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -47,7 +50,37 @@ class AssemblyResult:
             "start": self.start,
             "length": self.length,
             "entry": self.entry,
+            "relocatable": self.relocatable,
         }
+
+    def process(self) -> dict[str, Any]:
+        """
+        Step-by-step record of both passes, for the assembler animation: Pass 1
+        assigns addresses (LOCCTR) and grows SYMTAB, Pass 2 emits object code
+        into T records (``pieces``: record index and byte count) and M records.
+        """
+        pass_one = [
+            {
+                "line": line.lineno,
+                "locctr": line.address,
+                "size": line.size,
+                "symbol": line.label if line.symbol_added else None,
+            }
+            for line in self.listing
+        ]
+        pass_two = [
+            {
+                "line": step.line,
+                "code": step.code,
+                "pieces": [list(piece) for piece in step.pieces],
+                "modification": step.modification,
+                "flush": step.flush,
+                "error": step.error,
+            }
+            for step in self.pass_two
+        ]
+        records = self.object_code.splitlines()
+        return {"pass1": pass_one, "pass2": pass_two, "records": records}
 
 
 def assemble(source: str) -> AssemblyResult:
@@ -57,12 +90,12 @@ def assemble(source: str) -> AssemblyResult:
     """
     errors: list[AssemblyError] = []
     symtab, pass_one = PassOne().run(source.splitlines(), errors=errors)
-    code, object_program = PassTwo().run(symtab, pass_one, errors)
+    two = PassTwo().run(symtab, pass_one, errors)
 
-    listing = [_listing_line(line, code.get(line.lineno, b"")) for line in pass_one.lines]
+    listing = [_listing_line(line, two.code.get(line.lineno, b"")) for line in pass_one.lines]
     errors.sort(key=lambda e: e.line)
     return AssemblyResult(
-        object_code="" if errors else object_program,
+        object_code="" if errors else two.object_program,
         listing=listing,
         symbols=symtab.as_dict(),
         errors=errors,
@@ -70,6 +103,8 @@ def assemble(source: str) -> AssemblyResult:
         start=pass_one.start_address,
         length=pass_one.program_length,
         entry=pass_one.execution_start_address,
+        relocatable=two.relocatable,
+        pass_two=two.steps,
     )
 
 
@@ -83,6 +118,7 @@ def _listing_line(line: SourceLine, data: bytes) -> ListingLine:
         object_code=data.hex().upper(),
         source=line.text,
         symbol_added=line.symbol_added,
+        size=line.size,
     )
 
 

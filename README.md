@@ -40,6 +40,7 @@ core/                     Python simulator core (package: cpusim)
     api.py                JSON API the web UI calls through Pyodide
   tests/                  pytest suite mirroring src/
 content/lessons/          course content: TOML steps + Markdown text + .asm programs
+content/datapaths/        declarative datapath diagrams (JSON)
 web/                      browser app (Vite + React + TypeScript, CodeMirror, Pyodide worker)
 docs/                     design documents
 ```

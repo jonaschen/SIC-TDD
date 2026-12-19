@@ -4,7 +4,7 @@ import { conditionCode } from "../sim/format";
 import { useStore as useSim } from "../store";
 import { judge, type Verdict } from "./answers";
 import { loadProgress, markDone, type Progress, saveCode, saveProgress } from "./progress";
-import type { Bundle, CheckReport, Lesson, Step } from "./types";
+import { type Bundle, type CheckReport, isAssemblyAnswer, type Lesson, type Step } from "./types";
 
 export type Mode = "course" | "sandbox";
 
@@ -59,8 +59,13 @@ export function findLesson(bundle: Bundle | null, id: string | null): Lesson | n
   return null;
 }
 
-/** Steps whose program lives in the editor (switching away should not lose it). */
-const hasProgram = (step: Step | undefined) => !!step && ["watch", "predict", "exercise"].includes(step.type);
+/** The program a step shows in the editor, if it has its own. */
+function ownProgram(step: Step | undefined): string | undefined {
+  if (!step || step.type === "exercise") return undefined; // exercises use saved code or the starter
+  return step.program;
+}
+
+const hasProgram = (step: Step | undefined) => !!step && (step.type === "exercise" || ownProgram(step) !== undefined);
 
 /** The program of the closest step that has one, looking forward first. */
 function nearestProgram(lesson: Lesson, index: number, progress: Progress): string | null {
@@ -68,7 +73,8 @@ function nearestProgram(lesson: Lesson, index: number, progress: Progress): stri
   const order = [...indices.filter((i) => i > index), ...indices.filter((i) => i < index).reverse()];
   for (const i of order) {
     const step = lesson.steps[i];
-    if (step.type === "watch" || step.type === "predict") return step.program;
+    const own = ownProgram(step);
+    if (own !== undefined) return own;
     if (step.type === "exercise") return progress[lesson.id]?.code[i] ?? step.starter;
   }
   return null;
@@ -96,10 +102,12 @@ export const useCourse = create<CourseState>((set, get) => {
     const sim = useSim.getState();
     try {
       if (hasProgram(step)) await sim.init(); // the simulator may still be starting
-      if (step.type === "watch") await sim.loadProgram(step.program);
+      if (step.type === "watch" || step.type === "read" || step.type === "quiz") {
+        if (step.program !== undefined && step.program !== useSim.getState().source) await sim.loadProgram(step.program);
+      }
       if (step.type === "predict") {
         await sim.loadProgram(step.program);
-        await useSim.getState().runToLine(step.stopAtLine);
+        if (step.stopAtLine !== undefined) await useSim.getState().runToLine(step.stopAtLine);
       }
       if (step.type === "exercise") {
         const saved = get().progress[current.id]?.code[get().stepIndex];
@@ -175,16 +183,21 @@ export const useCourse = create<CourseState>((set, get) => {
         set({ step: { ...get().step, invalid: true } });
         return;
       }
-      await useSim.getState().step(); // execute the instruction the question is about
-      const { view, memory, assembly } = useSim.getState();
+      const fromAssembly = isAssemblyAnswer(step.answer);
+      if (!fromAssembly) await useSim.getState().step(); // execute the instruction the question is about
+      const { view, memory, assembly, load } = useSim.getState();
       const actual = {
         registers: view?.registers ?? {},
         cc: conditionCode(view?.registers.SW ?? 0),
         readWord: (symbol: string) => {
-          const address = assembly?.symbols[symbol.toUpperCase()];
-          if (address === undefined) return null;
+          const symbolAddress = assembly?.symbols[symbol.toUpperCase()];
+          if (symbolAddress === undefined) return null;
+          const address = symbolAddress + (load?.offset ?? 0);
           return (memory[address] << 16) | (memory[address + 1] << 8) | memory[address + 2];
         },
+        symbols: assembly?.symbols,
+        objectCode: Object.fromEntries((assembly?.listing ?? []).map((l) => [l.lineno, l.object_code])),
+        programLength: assembly?.length,
       };
       set({ step: { ...get().step, invalid: false, verdict: judge(step.answer, input, actual) } });
       complete();

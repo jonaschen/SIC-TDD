@@ -103,3 +103,21 @@ def test_result_is_json_friendly():
     import json
 
     json.dumps(assemble(examples.load("copy")).to_dict())
+
+
+def test_process_records_both_passes():
+    source = "P START 1000\nA LDA B\n RSUB\nB WORD 7\nC RESW 1\n END A\n"
+    process = assemble(source).process()
+    assert [(s["line"], s["locctr"], s["size"], s["symbol"]) for s in process["pass1"]] == [
+        (1, 0x1000, 0, "P"), (2, 0x1000, 3, "A"), (3, 0x1003, 3, None),
+        (4, 0x1006, 3, "B"), (5, 0x1009, 3, "C"), (6, 0x100C, 0, None),
+    ]
+    two = {s["line"]: s for s in process["pass2"]}
+    assert two[2]["code"] == "001006" and two[2]["pieces"] == [[0, 3]]
+    assert two[4]["pieces"] == [[0, 3]] and two[5]["flush"]
+    assert process["records"] == ["HP     00100000000C", "T00100009001006" "4C0000" "000007", "E001000"]
+
+
+def test_units_larger_than_a_record_are_split_into_pieces():
+    process = assemble(f" START 1000\nS BYTE C'{'A' * 40}'\n END\n").process()
+    assert process["pass2"][1]["pieces"] == [[0, 30], [1, 10]]

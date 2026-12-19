@@ -42,6 +42,7 @@ function compileLesson(dir) {
     const program = step.program ?? meta.program;
     const out = { type: step.type, text: text(step.section) };
     if (step.type === "watch" || step.type === "predict") out.program = read(program);
+    if ((step.type === "read" || step.type === "quiz") && step.program) out.program = read(step.program);
     if (step.type === "watch") out.notes = (step.notes ?? []).map((n) => ({ line: n.line, text: text(n.section) }));
     if (step.type === "predict") Object.assign(out, { stopAtLine: step.stop_at_line, answer: step.answer });
     if (step.type === "quiz") Object.assign(out, { choices: step.choices, answer: step.answer });
@@ -58,9 +59,27 @@ function compileLesson(dir) {
   return { id: meta.id, title: meta.title, summary: meta.summary, panels: meta.panels ?? null, steps };
 }
 
+/** Datapath diagrams (content/datapaths/*.json), keyed by id. */
+export function compileDatapaths(dir) {
+  const out = {};
+  if (!existsSync(dir)) return out;
+  for (const name of readdirSync(dir).filter((n) => n.endsWith(".json")).sort()) {
+    const datapath = JSON.parse(readFileSync(join(dir, name), "utf8"));
+    const ids = new Set([...datapath.components, ...datapath.wires].map((item) => item.id));
+    for (const binding of datapath.bindings) {
+      for (const id of binding.highlight) {
+        if (!ids.has(id)) throw new Error(`${name}: binding highlights unknown id ${id}`);
+      }
+    }
+    out[datapath.id] = datapath;
+  }
+  return out;
+}
+
 export function compileLessons(root) {
   const { units } = parseToml(readFileSync(join(root, "units.toml"), "utf8"));
   return {
+    datapaths: compileDatapaths(join(root, "..", "datapaths")),
     units: units.map((unit) => {
       const unitDir = join(root, unit.id);
       const lessons = readdirSync(unitDir)

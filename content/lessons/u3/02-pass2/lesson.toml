@@ -1,0 +1,62 @@
+id = "u3-02-pass2"
+order = 2
+title = { "zh-TW" = "Pass 2：目的碼與目的程式", en = "Pass 2: object code and the object program" }
+summary = { "zh-TW" = "運算碼 + x 位元 + 位址，以及 H/T/E 紀錄。", en = "Opcode + x bit + address, and H/T/E records." }
+panels = ["process", "assembler"]
+
+[[steps]]
+type = "read"
+section = "intro"
+program = "pass2.asm"
+
+[[steps]]
+type = "predict"
+section = "predict-lda"
+program = "pass2.asm"
+answer = { object_code_line = 2 }
+explain = "predict-lda-explain"
+
+[[steps]]
+type = "predict"
+section = "predict-stch"
+program = "pass2.asm"
+answer = { object_code_line = 4 }
+explain = "predict-stch-explain"
+
+[[steps]]
+type = "predict"
+section = "predict-word"
+program = "pass2.asm"
+answer = { object_code_line = 7 }
+explain = "predict-word-explain"
+
+[[steps]]
+type = "read"
+section = "records"
+program = "pass2.asm"
+
+[[steps]]
+type = "quiz"
+section = "quiz-break"
+program = "pass2.asm"
+choices = [
+  { "zh-TW" = "第一筆 T 紀錄已經滿了（30 個位元組）", en = "The first T record is full (30 bytes)" },
+  { "zh-TW" = "RESB 保留的空間沒有目的碼，下一段的位址不連續，必須另開一筆 T 紀錄", en = "RESB leaves space with no object code; the next bytes are not contiguous, so a new T record starts" },
+  { "zh-TW" = "WORD 一定要單獨放一筆紀錄", en = "A WORD always gets its own record" },
+  { "zh-TW" = "因為 TAIL 是最後一行", en = "Because TAIL is the last line" },
+]
+answer = 1
+explain = "quiz-break-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-header"
+program = "pass2.asm"
+choices = [
+  { "zh-TW" = "起始位址", en = "Start address" },
+  { "zh-TW" = "程式長度", en = "Program length" },
+  { "zh-TW" = "開始執行的位址", en = "Entry point" },
+  { "zh-TW" = "紀錄的數量", en = "Number of records" },
+]
+answer = 1
+explain = "quiz-header-explain"

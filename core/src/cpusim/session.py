@@ -70,13 +70,16 @@ class Session:
             self.memory.write_word(address, word)
             address += self.memory.word_size
 
-    def load_object_code(self, object_code: str, load_address: int | None = None) -> None:
-        """Load H/T/M/E object code; sets the PC from the E record."""
+    def load_object_code(self, object_code: str, load_address: int | None = None):
+        """
+        Load H/T/M/E object code (relocated to ``load_address`` if given); sets
+        the PC from the E record. Returns the loader's step-by-step ``LoadResult``.
+        """
         if self.isa_id != "sic":
             raise NotImplementedError(f"No object code loader for ISA {self.isa_id!r} yet.")
         from .isa.sic.loader import Loader
 
-        Loader(self.state).load(object_code, load_address)
+        return Loader(self.state).load(object_code, load_address)
 
     def assemble(self, source: str, load: bool = True):
         """

@@ -5,7 +5,7 @@ import { SimClient } from "./sim/client";
 import type { Radix } from "./sim/format";
 import { lineToAddress } from "./sim/lines";
 import { applyMemory, changedRegisters, writtenAddresses } from "./sim/memory";
-import type { AssemblyResult, Hello, View } from "./sim/types";
+import type { AssemblyResult, Hello, LoadResult, View } from "./sim/types";
 
 const STORAGE_KEY = "cpusim.source";
 const CHUNK = 20_000; // instructions per call when running at full speed
@@ -27,6 +27,10 @@ interface State {
   dirty: boolean; // source changed since the last successful assembly
   assembly: AssemblyResult | null;
   examples: string[];
+  /** What the loader did; `load.offset` is the relocation (0 = loaded as assembled). */
+  load: LoadResult | null;
+  /** Chosen load address (null = the address in the H record). */
+  loadAddress: number | null;
 
   view: View | null;
   memory: Uint8Array;
@@ -35,6 +39,8 @@ interface State {
 
   breakpointLines: Set<number>;
   inputText: string;
+  /** Bytes a visualization wants to point at in the memory view. */
+  memoryFocus: { start: number; length: number; tone: "load" | "modify" } | null;
 
   running: boolean;
   speed: number; // steps per second while running; 0 = as fast as possible
@@ -52,6 +58,8 @@ interface State {
   check(source: string, spec: CheckSpec): Promise<CheckReport | null>;
   loadExample(name: string): Promise<void>;
   assemble(): Promise<void>;
+  /** Reload the program at another address (null = as assembled). */
+  relocate(address: number | null): Promise<void>;
   reset(): Promise<void>;
   step(): Promise<void>;
   undo(): Promise<void>;
@@ -59,6 +67,7 @@ interface State {
   stop(): void;
   toggleBreakpoint(line: number): Promise<void>;
   setInput(text: string): Promise<void>;
+  setMemoryFocus(focus: State["memoryFocus"]): void;
   setLang(lang: Lang): void;
   setRadix(radix: Radix): void;
   setSpeed(speed: number): void;
@@ -118,7 +127,7 @@ export const useStore = create<State>((set, get) => {
   async function syncBreakpoints() {
     const { assembly, breakpointLines } = get();
     if (!client || !assembly?.ok) return;
-    const map = lineToAddress(assembly.listing);
+    const map = lineToAddress(assembly.listing, get().load?.offset ?? 0);
     const addresses = [...breakpointLines].map((line) => map.get(line)).filter((a): a is number => a !== undefined);
     await client.setBreakpoints(addresses);
   }
@@ -133,6 +142,9 @@ export const useStore = create<State>((set, get) => {
     dirty: true,
     assembly: null,
     examples: [],
+    load: null,
+    loadAddress: null,
+    memoryFocus: null,
     view: null,
     memory: new Uint8Array(0),
     written: new Set(),
@@ -155,7 +167,7 @@ export const useStore = create<State>((set, get) => {
 
     async loadProgram(source) {
       get().stop();
-      set({ source, dirty: true, breakpointLines: new Set() });
+      set({ source, dirty: true, breakpointLines: new Set(), loadAddress: null });
       await get().assemble();
     },
 
@@ -169,7 +181,7 @@ export const useStore = create<State>((set, get) => {
     async runToLine(line) {
       const { assembly, view } = get();
       if (!client || !assembly?.ok) return;
-      const address = lineToAddress(assembly.listing).get(line);
+      const address = lineToAddress(assembly.listing, get().load?.offset ?? 0).get(line);
       if (address === undefined || view?.pc === address) return;
       try {
         await client.setBreakpoints([address]);
@@ -202,14 +214,26 @@ export const useStore = create<State>((set, get) => {
     async assemble() {
       if (!client || get().running) return;
       try {
-        const { assembly, view } = await client.assemble(get().source);
+        const { assembly, load, view } = await client.assemble(get().source, get().loadAddress);
         if (assembly.ok) {
-          applyView(view, { assembly, dirty: false, status: { key: "status.ready", tone: "ok" } });
+          applyView(view, { assembly, load, dirty: false, status: { key: "status.ready", tone: "ok" } });
           await syncBreakpoints();
           if (get().inputText) applyView(await client.setInput(get().inputText));
         } else {
           set({ assembly, status: { key: "asm.errors", detail: `${assembly.errors.length}`, tone: "error" } });
         }
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    async relocate(address) {
+      if (!client || !get().assembly?.ok || get().dirty) return;
+      get().stop();
+      try {
+        const { load, view } = await client.load(address);
+        applyView(view, { load, loadAddress: address, status: { key: "status.ready", tone: "ok" } });
+        await syncBreakpoints();
       } catch (error) {
         fail(error);
       }
@@ -297,6 +321,10 @@ export const useStore = create<State>((set, get) => {
       } catch (error) {
         fail(error);
       }
+    },
+
+    setMemoryFocus(memoryFocus) {
+      set({ memoryFocus });
     },
 
     setLang(lang) {

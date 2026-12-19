@@ -241,3 +241,49 @@ p.feedback { margin: 0; }
 .checks { list-style: none; padding: 0; margin: 2px 0 0; }
 .checks li.ok { color: var(--ok); }
 .checks li.fail { color: var(--error); }
+.byte.focus { outline: 2px solid var(--accent); outline-offset: -1px; border-radius: 2px; }
+.byte.focus.modify { outline-color: var(--c-label); background: color-mix(in srgb, var(--c-label) 18%, transparent); }
+
+/* ---------- Panel switch ---------- */
+.panel-switch { display: flex; flex-direction: column; min-height: 0; flex: 1; gap: 4px; }
+.panel-switch > .panel { flex: 1; overflow: auto; }
+.switch-tabs { align-self: flex-start; }
+.small { font-size: 12px; }
+
+/* ---------- Datapath ---------- */
+.dp { width: 100%; height: auto; display: block; }
+.dp-wire { fill: none; stroke: var(--border); stroke-width: 2; stroke-linejoin: round; }
+.dp-wire.lit { stroke: var(--accent); stroke-width: 3; }
+.dp-arrowhead { fill: var(--border); }
+.dp-arrowhead.lit { fill: var(--accent); }
+.dp-comp rect, .dp-comp polygon { fill: var(--panel); stroke: var(--muted); stroke-width: 1.5; }
+.dp-comp.mem rect { fill: var(--bg); }
+.dp-comp.lit rect, .dp-comp.lit polygon { stroke: var(--accent); stroke-width: 2.5; fill: var(--accent-soft); }
+.dp-label { font: 600 15px var(--sans); fill: var(--text); text-anchor: middle; }
+.dp-value { font: 14px var(--mono); fill: var(--c-number); text-anchor: middle; }
+.dp-tag rect { fill: var(--accent); }
+.dp-tag text { font: 600 13px var(--mono); fill: white; text-anchor: middle; }
+
+/* ---------- Assembler process / loader ---------- */
+.stepper { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.stepper button { padding: 2px 8px; }
+.pass-banner { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; padding: 6px 10px; border-radius: 6px; margin-bottom: 6px; font-size: 13px; }
+.pass-banner.pass1 { background: color-mix(in srgb, var(--c-label) 14%, transparent); }
+.pass-banner.pass2 { background: color-mix(in srgb, var(--c-directive) 16%, transparent); }
+.process-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(170px, 1fr); gap: 10px; font-size: 12px; }
+.process-source-wrap { min-width: 0; overflow-x: auto; }
+.process-source { width: 100%; }
+.process-source th { text-align: left; color: var(--muted); font-weight: 500; padding-right: 8px; }
+.process-source tr.pending td { opacity: 0.35; }
+.listing tr.current td { background: var(--pc); }
+.listing tr.new td { background: var(--changed); font-weight: 700; }
+.process-side h3 { font-size: 12px; margin: 0 0 4px; color: var(--muted); }
+.process-side h3 + table, .process-side pre { margin-bottom: 10px; }
+.records { margin: 0; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; }
+.records > div { padding: 0 4px; border-radius: 3px; cursor: default; }
+.records > div.current { background: var(--pc); }
+.loader .records > div { cursor: pointer; }
+.records .f + .f { margin-left: 2px; padding-left: 4px; border-left: 1px solid var(--border); }
+.records .f0 { font-weight: 700; color: var(--c-label); }
+.loader-explain { margin: 8px 0 4px; font-size: 13px; }
+.loader-body .stepper { margin-bottom: 6px; }

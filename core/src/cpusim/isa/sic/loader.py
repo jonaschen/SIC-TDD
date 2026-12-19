@@ -1,111 +1,145 @@
+"""
+Absolute and relocating loader for SIC / SIC/XE object programs.
+
+Object programs use Beck's column format::
+
+    H NAME   START  LENGTH
+    T START  LEN    CODE...           (LEN bytes, at most 30)
+    M ADDR   HALF   [+|-SYMBOL]       (modify HALF half-bytes at ADDR)
+    E ENTRY
+
+Loading at an address other than the one in the H record relocates the
+program: every address is shifted, and each M record adds the shift to its
+field. A field of ``n`` half-bytes occupies ``ceil(n / 2)`` bytes starting at
+ADDR, and only its low ``4 * n`` bits change (so ``05`` changes the 20-bit
+address of a format 4 instruction, and ``04`` the address field of SIC).
+
+``load`` returns one :class:`LoadStep` per record, which the UI replays.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from typing import Any
+
 from ..base import MachineState
 
 
+class ObjectProgramError(ValueError):
+    pass
+
+
+@dataclass
+class LoadStep:
+    record: int  # index of the record in the object program
+    text: str  # the record itself
+    kind: str  # "H" | "T" | "M" | "E"
+    address: int | None = None  # where the record had its effect (after relocation)
+    length: int = 0  # bytes written / changed
+    before: str = ""  # hex, for M records
+    after: str = ""  # hex, bytes written (T) or the changed field (M)
+    name: str = ""  # H: program name
+    pc: int | None = None  # E: entry point
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class LoadResult:
+    name: str
+    start: int  # address in the H record
+    load_address: int  # where the program was actually loaded
+    length: int
+    entry: int | None
+    steps: list[LoadStep]
+
+    @property
+    def offset(self) -> int:
+        return self.load_address - self.start
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "start": self.start,
+            "load_address": self.load_address,
+            "offset": self.offset,
+            "length": self.length,
+            "entry": self.entry,
+            "steps": [step.to_dict() for step in self.steps],
+        }
+
+
+def _hex(text: str, what: str, index: int) -> int:
+    try:
+        return int(text, 16)
+    except ValueError:
+        raise ObjectProgramError(f"Record {index + 1}: invalid {what} {text!r}") from None
+
+
 class Loader:
-    """
-    Object code loader for SIC / SIC/XE.
-    Supports Header (H), Text (T), End (E), and Modification (M) records.
-    """
+    """Loads H / T / M / E records into a machine's memory and sets the PC."""
 
     def __init__(self, state: MachineState):
-        """
-        Args:
-            state: The machine state to load into (anything with ``memory`` and ``registers``).
-        """
         self.state = state
 
-    def load(self, object_code: str, load_address: int = None):
+    def load(self, object_code: str, load_address: int | None = None) -> LoadResult:
         """
-        Parses and loads SIC object code into the machine's memory.
-
-        Args:
-            object_code: A string containing the object code lines.
-            load_address: Optional address to load the program at. If provided,
-                         relocation will be performed using this as the base address.
+        Load ``object_code``. With ``load_address`` the program is relocated
+        there; otherwise it is loaded at the address in its H record.
         """
-        lines = object_code.strip().split('\n')
-        program_base_address = 0
-        actual_base_address = 0
-        relocation_offset = 0
+        memory, steps = self.state.memory, []
+        name, start, length, entry = "", 0, 0, None
+        offset = 0
+        records = [r.strip() for r in object_code.strip().splitlines() if r.strip()]
 
-        for line in lines:
-            line = line.strip()
-            if not line:
-                continue
-
-            record_type = line[0]
-
-            if record_type == 'H':
-                # H^progname^startaddr^length
-                # H: 1, Name: 2-7, Start: 8-13, Length: 14-19
-                # program_name = line[1:7].strip()
-                program_base_address = int(line[7:13], 16)
-                # program_length = int(line[13:19], 16)
-
+        for index, record in enumerate(records):
+            kind = record[0].upper()
+            if kind == "H":
+                name = record[1:7].strip()
+                start = _hex(record[7:13], "start address", index)
+                length = _hex(record[13:19], "length", index) if len(record) >= 19 else 0
                 if load_address is not None:
-                    actual_base_address = load_address
-                    relocation_offset = actual_base_address - program_base_address
+                    offset = load_address - start
+                steps.append(LoadStep(index, record, "H", start + offset, length, name=name))
+
+            elif kind == "T":
+                address = _hex(record[1:7], "address", index) + offset
+                size = _hex(record[7:9], "length", index)
+                data = bytes.fromhex(record[9 : 9 + 2 * size])
+                if len(data) != size:
+                    raise ObjectProgramError(f"Record {index + 1}: expected {size} bytes")
+                memory.write_bytes(address, data)
+                steps.append(LoadStep(index, record, "T", address, size, after=data.hex().upper()))
+
+            elif kind == "M":
+                address = _hex(record[1:7], "address", index) + offset
+                half_bytes = _hex(record[7:9], "length", index)
+                sign = record[9:10] or "+"
+                nbytes = (half_bytes + 1) // 2
+                before = memory.peek(address, nbytes)
+                value = int.from_bytes(before, "big")
+                field_mask = (1 << (4 * half_bytes)) - 1
+                delta = offset if sign == "+" else -offset
+                field = ((value & field_mask) + delta) & field_mask
+                after = ((value & ~field_mask) | field).to_bytes(nbytes, "big")
+                memory.write_bytes(address, after)
+                steps.append(
+                    LoadStep(
+                        index, record, "M", address, nbytes,
+                        before=before.hex().upper(), after=after.hex().upper(),
+                    )
+                )
+
+            elif kind == "E":
+                if len(record) >= 7 and record[1:7].strip():
+                    entry = _hex(record[1:7], "entry address", index) + offset
                 else:
-                    actual_base_address = program_base_address
-                    relocation_offset = 0
+                    entry = start + offset
+                self.state.registers.PC = entry
+                steps.append(LoadStep(index, record, "E", entry, pc=entry))
 
-            elif record_type == 'T':
-                # T^startaddr^length^objcode
-                # T: 1, Start: 2-7, Length: 8-9, Code: 10-69
-                start_addr = int(line[1:7], 16)
-                length = int(line[7:9], 16)
-                obj_code_hex = line[9:]
+            else:
+                raise ObjectProgramError(f"Record {index + 1}: unknown record type {kind!r}")
 
-                target_address = start_addr + relocation_offset
-
-                for i in range(0, length * 2, 2):
-                    byte_val = int(obj_code_hex[i:i+2], 16)
-                    self.state.memory.write_byte(target_address + (i // 2), byte_val)
-
-            elif record_type == 'M':
-                # M^startaddr^length^flag^symbol
-                # M: 1, Start: 2-7, Length: 8-9, Flag: 10, Symbol: 11-16
-                if load_address is not None:
-                    start_addr = int(line[1:7], 16)
-                    length_half_bytes = int(line[7:9], 16)
-                    modification_flag = line[9]
-
-                    target_address = start_addr + relocation_offset
-
-                    if length_half_bytes == 6:
-                        current_val = self.state.memory.read_word(target_address)
-                        if modification_flag == '+':
-                            new_val = (current_val + relocation_offset) & 0xFFFFFF
-                        elif modification_flag == '-':
-                            new_val = (current_val - relocation_offset) & 0xFFFFFF
-                        else:
-                            new_val = current_val
-                        self.state.memory.write_word(target_address, new_val)
-                    elif length_half_bytes == 5:
-                        # Handle 20-bit address modification
-                        b1 = self.state.memory.read_byte(target_address)
-                        b2 = self.state.memory.read_byte(target_address + 1)
-                        b3 = self.state.memory.read_byte(target_address + 2)
-
-                        val = (b1 << 16) | (b2 << 8) | b3
-                        addr_part = val & 0xFFFFF
-
-                        if modification_flag == '+':
-                            addr_part = (addr_part + relocation_offset) & 0xFFFFF
-                        elif modification_flag == '-':
-                            addr_part = (addr_part - relocation_offset) & 0xFFFFF
-
-                        val = (val & 0xF00000) | addr_part
-
-                        self.state.memory.write_byte(target_address, (val >> 16) & 0xFF)
-                        self.state.memory.write_byte(target_address + 1, (val >> 8) & 0xFF)
-                        self.state.memory.write_byte(target_address + 2, val & 0xFF)
-
-            elif record_type == 'E':
-                # E^startaddr
-                # E: 1, Start: 2-7
-                if len(line) >= 7:
-                    exec_start_addr = int(line[1:7], 16)
-                    self.state.registers.PC = exec_start_addr + relocation_offset
-                else:
-                    self.state.registers.PC = actual_base_address
+        return LoadResult(name, start, start + offset, length, entry, steps)

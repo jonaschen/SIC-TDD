@@ -9,8 +9,8 @@ The phases, scope and exit criteria are defined in
 | P1 | Complete SIC instruction set, assembler Pass 2 (H/T/E records, listing) | ✅ Done |
 | P2 | Web MVP: Vite + React, Pyodide worker, editor, register / memory views, step / undo | ✅ Done |
 | P3 | Lesson engine + units U1–U2 (first version for students) | ✅ Done |
-| P4 | System-software visualization (assembler, loader) + simple datapath diagram | ⏳ Next |
-| P5 | SIC/XE: formats 1–4, `nixbpe` addressing, effective-address visualizer | ⏳ |
+| P4 | System-software visualization (assembler, loader) + simple datapath diagram | ✅ Done |
+| P5 | SIC/XE: formats 1–4, `nixbpe` addressing, effective-address visualizer | ⏳ Next |
 | P6 | RISC-V RV32I + side-by-side comparison mode | ⏳ |
 | P7 | Multi-cycle and 5-stage pipeline, hazards, forwarding, branch predictors | ⏳ |
 | P8 | Cache hierarchy and visualization | ⏳ |
@@ -60,6 +60,17 @@ The phases, scope and exit criteria are defined in
 - Build step compiles the course into `lessons.json` (Markdown rendered at build time; reference solutions are never shipped)
 - Course / sandbox modes, course home with per-lesson progress and "continue", lesson pane with step navigation; panels chosen per lesson; progress and exercise code kept in `localStorage`, separate from the sandbox program
 - 10 lessons: U1 (memory, fetch–execute, first program) and U2 (arithmetic, branches, `TIX` loops, arrays, characters, subroutines, I/O), Traditional Chinese text with bilingual titles
+
+## P4 — delivered
+
+- Assembler process record (`AssemblyResult.process()`): Pass 1 LOCCTR / size / SYMTAB insertions per line, Pass 2 object code and the T records each line went into; replayed step by step in the **assembler process** panel (LOCCTR, growing SYMTAB, object program being written)
+- Relocatable programs: a program that starts at 0 gets an M record for every address field (`M<addr+1>04`)
+- New loader: structured H / T / M / E handling, general M-record rule (low 4n bits of ⌈n/2⌉ bytes; sign optional), clear errors, and a `LoadStep` per record; `Session.load_object_code` returns the `LoadResult`
+- API: `assemble(source, load_address)` returns `process` and `load`; `load(load_address)` relocates the current program (kept across reset); running off the end of memory is reported like an illegal instruction
+- **Loader** panel: choose a load address, step through the records with explanations, the bytes each record wrote or changed are outlined in the memory view; PC line, breakpoints and symbols follow the relocation
+- Declarative **datapath** diagrams (`content/datapaths/*.json`: components, wires, event bindings) and a renderer; the SIC functional model's diagram lights up the paths of the last instruction with the values on the wires
+- Lesson engine: `predict` questions about the assembly (`symbol_address`, `object_code_line`, `program_length`), programs on `read` / `quiz` steps, checks `symbol`, `program_length`, `relocatable`, runs at a `load_address`
+- Unit U3 (3 lessons: Pass 1, Pass 2 and the object program, loader and relocation); U1-02 now introduces the datapath
 
 ## Known items carried forward
 

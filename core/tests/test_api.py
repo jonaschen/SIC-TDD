@@ -118,3 +118,35 @@ def test_illegal_instruction_returns_the_state_with_an_error(api):
     assert "Opcode FF is not implemented" in result["error"]
     assert result["registers"]["A"] == 0xFF0000
     assert result["executed"] == 1
+
+
+RELOCATABLE = "R START 0\nF LDA V\n STA V\n J *\nV WORD 9\n END F\n"
+
+
+def test_assemble_reports_process_and_load_steps(api):
+    result = ok(api, "assemble", source=RELOCATABLE)
+    assert {"pass1", "pass2", "records"} <= result["assembly"]["process"].keys()
+    assert [s["kind"] for s in result["load"]["steps"]] == ["H", "T", "M", "M", "M", "E"]
+    assert result["load"]["offset"] == 0
+
+
+def test_load_relocates_and_survives_reset(api):
+    ok(api, "assemble", source=RELOCATABLE)
+    result = ok(api, "load", load_address=0x2000)
+    assert result["load"]["offset"] == 0x2000
+    assert result["view"]["pc"] == 0x2000
+    ok(api, "step", n=2)
+    view = ok(api, "reset")
+    assert view["pc"] == 0x2000  # reset reloads at the chosen address
+    memory = base64.b64decode(view["memory_full"])
+    assert memory[0x2000:0x2003].hex() == "002009"  # LDA V, V relocated to 2009
+
+
+def test_load_before_assemble_is_an_error(api):
+    assert not call(api, "load")["ok"]
+
+
+def test_running_off_the_end_of_memory_is_reported_as_a_fault(api):
+    ok(api, "assemble", source="P START 7FF8\nF LDA Z\nZ WORD 0\n END F\n")
+    view = ok(api, "run", max_steps=10)
+    assert view["reason"] == "error" and "memory" in view["error"]
