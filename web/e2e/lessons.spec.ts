@@ -1,0 +1,76 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function home(page: Page) {
+  await page.goto("/");
+  await expect(page.getByTestId("course-home")).toBeVisible();
+  await expect(page.getByTestId("banner")).toBeHidden({ timeout: 45_000 });
+}
+
+test("course home lists the units and continues with the first lesson", async ({ page }) => {
+  await home(page);
+  await expect(page.getByTestId("lesson-u1-01-memory")).toBeVisible();
+  await expect(page.getByTestId("lesson-u2-07-io")).toBeVisible();
+  await page.getByTestId("continue").click();
+  await expect(page.getByTestId("lesson-pane")).toContainText("記憶體");
+  await expect(page.getByTestId("step-read")).toBeVisible();
+});
+
+test("predict and quiz steps in lesson U1-02", async ({ page }) => {
+  await home(page);
+  await page.getByTestId("lesson-u1-02-cycle").click();
+  await page.getByTestId("next").click(); // read -> watch
+  await expect(page.getByTestId("step-watch")).toBeVisible();
+  await expect(page.getByTestId("reg-PC")).toContainText("002000");
+  await page.getByTestId("step").click();
+  await expect(page.getByTestId("note")).toContainText("ADD");
+
+  await page.getByTestId("next").click(); // -> predict PC
+  await expect(page.getByTestId("step-predict")).toBeVisible();
+  await expect(page.getByTestId("reg-PC")).toContainText("002003"); // ran to the ADD line
+  await page.getByTestId("predict-input").fill("2006");
+  await page.getByTestId("predict-submit").click();
+  await expect(page.getByTestId("predict-verdict")).toContainText("答對了");
+  await expect(page.getByTestId("reg-PC")).toContainText("002006");
+
+  await page.getByTestId("next").click(); // -> predict A, answered wrongly
+  await page.getByTestId("predict-input").fill("7");
+  await page.getByTestId("predict-submit").click();
+  await expect(page.getByTestId("predict-verdict")).toContainText("正確答案是 3");
+
+  await page.getByTestId("next").click(); // -> quiz
+  await page.getByTestId("choice-0").click();
+  await expect(page.getByTestId("choice-0")).toHaveClass(/wrong/);
+  await page.getByTestId("choice-1").click();
+  await expect(page.getByTestId("quiz-feedback")).toContainText("答對了");
+
+  await page.getByTestId("next").click(); // finish -> back home, lesson complete
+  await expect(page.getByTestId("lesson-u1-02-cycle")).toContainText("✓");
+});
+
+test("exercise check reports failures and then passes", async ({ page }) => {
+  await home(page);
+  await page.getByTestId("lesson-u1-03-first-program").click();
+  await page.getByTestId("next").click(); // -> exercise
+  await expect(page.locator(".cm-content")).toContainText("ALPHA");
+
+  await page.getByTestId("check").click(); // the starter does not add anything yet
+  await expect(page.getByTestId("check-report")).toContainText("這題需要用到 ADD 指令");
+
+  // Insert the missing instructions after line 2 (FIRST LDA ALPHA).
+  await page.locator(".cm-line").nth(2).click();
+  await page.keyboard.press("Home");
+  await page.keyboard.type("         ADD     BETA\n         ADD     GAMMA\n         STA     TOTAL\n");
+  await page.getByTestId("check").click();
+  await expect(page.getByTestId("check-report")).toContainText("全部通過");
+
+  // Code and progress survive a reload; the sandbox program is untouched.
+  await page.reload();
+  await page.getByTestId("lesson-u1-03-first-program").click(); // complete: opens at step 1
+  await expect(page.getByTestId("step-read")).toBeVisible();
+  await expect(page.locator(".cm-content")).toContainText("ADD     GAMMA"); // previews the saved code
+  await page.locator(".dot").nth(1).click();
+  await expect(page.getByTestId("step-exercise")).toBeVisible();
+  await expect(page.locator(".cm-content")).toContainText("ADD     GAMMA");
+  await page.getByTestId("mode-sandbox").click();
+  await expect(page.locator(".cm-content")).toContainText("COPY");
+});

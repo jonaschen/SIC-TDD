@@ -1,0 +1,11 @@
+# Units of the course, in order. Each unit is a folder of lessons.
+
+[[units]]
+id = "u1"
+title = { "zh-TW" = "U1 計算機的基本模型", en = "U1 The basic computer model" }
+summary = { "zh-TW" = "記憶體、暫存器，以及 CPU 如何一條一條執行指令。", en = "Memory, registers, and how the CPU runs one instruction after another." }
+
+[[units]]
+id = "u2"
+title = { "zh-TW" = "U2 SIC 組合語言", en = "U2 SIC assembly language" }
+summary = { "zh-TW" = "算術、比較與跳躍、迴圈、陣列、字元、副程式與 I/O。", en = "Arithmetic, branches, loops, arrays, characters, subroutines and I/O." }

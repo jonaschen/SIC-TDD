@@ -1,22 +1,40 @@
-import { useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 import { AssemblerPanel } from "./components/AssemblerPanel";
 import { ConsolePanel } from "./components/ConsolePanel";
+import { CourseHome } from "./components/CourseHome";
 import { Editor } from "./components/Editor";
+import { LessonPane } from "./components/LessonPane";
 import { MemoryView } from "./components/MemoryView";
 import { Registers } from "./components/Registers";
 import { StatusBar } from "./components/StatusBar";
 import { Toolbar } from "./components/Toolbar";
 import { useT } from "./components/useT";
+import { findLesson, useCourse } from "./lessons/store";
+import type { PanelId } from "./lessons/types";
 import { addressToLine } from "./sim/lines";
 import { useStore } from "./store";
+
+const ALL_PANELS: PanelId[] = ["registers", "console", "memory", "assembler"];
+
+const PANELS: Record<PanelId, () => ReactNode> = {
+  registers: () => <Registers key="registers" />,
+  console: () => <ConsolePanel key="console" />,
+  memory: () => <MemoryView key="memory" />,
+  assembler: () => <AssemblerPanel key="assembler" />,
+};
 
 export function App() {
   const t = useT();
   const s = useStore();
+  const course = useCourse();
+  const lesson = findLesson(course.bundle, course.lessonId);
+  const inLesson = course.mode === "course" && !!lesson;
+  const onHome = course.mode === "course" && !lesson;
 
   useEffect(() => {
     document.documentElement.lang = s.lang;
     s.init();
+    course.loadBundle();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -37,41 +55,63 @@ export function App() {
   const lineOf = useMemo(() => (s.assembly?.ok ? addressToLine(s.assembly.listing) : new Map<number, number>()), [s.assembly]);
   const pcLine = s.view && !s.dirty ? lineOf.get(s.view.pc) ?? null : null;
 
+  const onEdit = (source: string) => {
+    s.setSource(source, !inLesson); // lesson code is saved per exercise, not as the sandbox program
+    if (inLesson) course.saveExerciseCode(source);
+  };
+
+  const panels = inLesson ? lesson.panels ?? ALL_PANELS : ALL_PANELS;
+
   return (
     <div className="app">
       <header className="topbar">
         <h1>{t("app.title")} <small>{t("app.subtitle")}</small></h1>
+        <nav className="modes seg" aria-label="mode">
+          <button className={course.mode === "course" ? "on" : ""} onClick={() => course.setMode("course")} data-testid="mode-course">
+            📘 {t("mode.course")}
+          </button>
+          <button className={course.mode === "sandbox" ? "on" : ""} onClick={() => course.setMode("sandbox")} data-testid="mode-sandbox">
+            🧪 {t("mode.sandbox")}
+          </button>
+        </nav>
         <span className="grow" />
         <button className="link" onClick={() => s.setLang(s.lang === "zh-TW" ? "en" : "zh-TW")}>{t("lang.switch")}</button>
       </header>
-      <Toolbar />
+      {!onHome && <Toolbar examples={!inLesson} />}
       {s.phase !== "ready" && (
         <div className={`banner ${s.phase}`} data-testid="banner">
           {s.phase === "loading" && <span className="spinner" />}
           {t(s.status.key)}{s.status.detail ? `: ${s.status.detail}` : ""}
         </div>
       )}
-      <main className="workspace">
-        <div className="col-editor">
-          <Editor
-            source={s.source}
-            onChange={s.setSource}
-            breakpoints={s.breakpointLines}
-            onToggleBreakpoint={s.toggleBreakpoint}
-            pcLine={pcLine}
-            assembly={s.assembly}
-          />
-          <p className="hint">{t("editor.breakpointHint")} · F10 / Shift+F10 / F5 / Ctrl+Enter</p>
-        </div>
-        <div className="col-state">
-          <Registers />
-          <ConsolePanel />
-        </div>
-        <div className="col-memory">
-          <MemoryView />
-          <AssemblerPanel />
-        </div>
-      </main>
+      {onHome ? (
+        <main className="home-scroll"><CourseHome /></main>
+      ) : inLesson ? (
+        <main className="workspace lesson-layout">
+          <LessonPane pcLine={pcLine} />
+          <div className="col-editor">
+            <Editor source={s.source} onChange={onEdit} breakpoints={s.breakpointLines}
+              onToggleBreakpoint={s.toggleBreakpoint} pcLine={pcLine} assembly={s.assembly} />
+          </div>
+          <div className="col-panels">{ALL_PANELS.filter((p) => panels.includes(p)).map((p) => PANELS[p]())}</div>
+        </main>
+      ) : (
+        <main className="workspace">
+          <div className="col-editor">
+            <Editor source={s.source} onChange={onEdit} breakpoints={s.breakpointLines}
+              onToggleBreakpoint={s.toggleBreakpoint} pcLine={pcLine} assembly={s.assembly} />
+            <p className="hint">{t("editor.breakpointHint")} · F10 / Shift+F10 / F5 / Ctrl+Enter</p>
+          </div>
+          <div className="col-state">
+            <Registers />
+            <ConsolePanel />
+          </div>
+          <div className="col-memory">
+            <MemoryView />
+            <AssemblerPanel />
+          </div>
+        </main>
+      )}
       <StatusBar />
     </div>
   );

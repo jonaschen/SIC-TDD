@@ -35,9 +35,11 @@ core/                     Python simulator core (package: cpusim)
     isa/                  ISA plug-ins: base interface + registry
       sic/                SIC: opcode table, decoder, semantics, loader, two-pass assembler, examples
     microarch/            microarchitecture plug-ins: base interface + functional model
+    lessons/              lesson loading and exercise grading
     session.py            facade used by UIs, lessons and tests
     api.py                JSON API the web UI calls through Pyodide
   tests/                  pytest suite mirroring src/
+content/lessons/          course content: TOML steps + Markdown text + .asm programs
 web/                      browser app (Vite + React + TypeScript, CodeMirror, Pyodide worker)
 docs/                     design documents
 ```

@@ -3,7 +3,7 @@ import { useT } from "./useT";
 
 const SPEEDS = [1, 2, 5, 10, 30, 0]; // steps per second; 0 = max
 
-export function Toolbar() {
+export function Toolbar({ examples = true }: { examples?: boolean }) {
   const t = useT();
   const s = useStore();
   const ready = s.phase === "ready";
@@ -44,14 +44,14 @@ export function Toolbar() {
         </label>
       )}
       <span className="grow" />
-      <label className="speed">
+      {examples && <label className="speed">
         {t("toolbar.example")}
         <select value="" onChange={(e) => e.target.value && s.loadExample(e.target.value)} disabled={!ready || busy}
           data-testid="examples">
           <option value="">—</option>
           {s.examples.map((name) => <option key={name} value={name}>{name}</option>)}
         </select>
-      </label>
+      </label>}
     </div>
   );
 }

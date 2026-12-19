@@ -4,6 +4,7 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync }
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { zipSync } from "fflate";
+import { compileLessons } from "./lessons.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const web = join(here, "..");
@@ -40,4 +41,9 @@ const pyodideVersion = JSON.parse(readFileSync(join(pyodideSrc, "package.json"),
 writeFileSync(join(publicDir, "sw.js"), readFileSync(join(here, "sw.template.js"), "utf8")
   .replaceAll("__PYODIDE_VERSION__", pyodideVersion));
 
-console.log(`prepare-assets: ${Object.keys(files).length} core files, Pyodide ${runtime.length} files`);
+// 4. Lessons bundle
+const lessons = compileLessons(join(web, "..", "content", "lessons"));
+writeFileSync(join(publicDir, "lessons.json"), JSON.stringify(lessons));
+const lessonCount = lessons.units.reduce((n, u) => n + u.lessons.length, 0);
+
+console.log(`prepare-assets: ${lessonCount} lessons, ${Object.keys(files).length} core files, Pyodide ${runtime.length} files`);

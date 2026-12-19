@@ -1,0 +1,32 @@
+id = "u2-05-chars"
+order = 5
+title = { "zh-TW" = "字元：LDCH 與 STCH", en = "Characters: LDCH and STCH" }
+summary = { "zh-TW" = "一次搬一個位元組，複製字串。", en = "Moving one byte at a time to copy a string." }
+program = "char.asm"
+panels = ["registers", "memory", "assembler"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "predict"
+section = "predict-ldch"
+stop_at_line = 3
+answer = { register = "A", format = "hex" }
+explain = "predict-ldch-explain"
+
+[[steps]]
+type = "exercise"
+section = "task"
+starter = "starter.asm"
+solution = "solution.asm"
+hints = ["hint-1", "hint-2"]
+static = [{ type = "uses_mnemonic", mnemonic = "LDCH" }, { type = "uses_mnemonic", mnemonic = "STCH" }]
+
+[[steps.runs]]
+checks = [{ type = "halts" }, { type = "memory_bytes", symbol = "STR2", text = "HELLO" }]
+
+[[steps.runs]]
+setup = [{ symbol = "STR1", text = "WORLD" }]
+checks = [{ type = "memory_bytes", symbol = "STR2", text = "WORLD" }]

@@ -1,0 +1,53 @@
+id = "u2-06-subroutines"
+order = 6
+title = { "zh-TW" = "副程式：JSUB 與 RSUB", en = "Subroutines: JSUB and RSUB" }
+summary = { "zh-TW" = "L 暫存器記住返回位址。", en = "The L register remembers where to return." }
+program = "call.asm"
+panels = ["registers", "memory", "assembler"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "predict"
+section = "predict-l"
+stop_at_line = 2
+answer = { register = "L", format = "hex" }
+explain = "predict-l-explain"
+
+[[steps]]
+type = "watch"
+section = "watch"
+notes = [{ line = 5, section = "note-rsub" }]
+
+[[steps]]
+type = "quiz"
+section = "quiz-nested"
+choices = [
+  { "zh-TW" = "什麼都不用做，CPU 會自動記住每一層", en = "Nothing; the CPU remembers every level automatically" },
+  { "zh-TW" = "呼叫前先把 L 存到記憶體，返回前再載回來", en = "Save L to memory before the call and reload it before returning" },
+  { "zh-TW" = "改用 J 呼叫副程式", en = "Call the subroutine with J instead" },
+  { "zh-TW" = "把返回位址存在 A", en = "Keep the return address in A" },
+]
+answer = 1
+explain = "quiz-nested-explain"
+
+[[steps]]
+type = "exercise"
+section = "task"
+starter = "starter.asm"
+solution = "solution.asm"
+hints = ["hint-1", "hint-2"]
+static = [{ type = "uses_mnemonic", mnemonic = "JSUB" }, { type = "uses_mnemonic", mnemonic = "RSUB" }]
+
+[[steps.runs]]
+checks = [
+  { type = "halts" },
+  { type = "memory_word", symbol = "R1", equals = 21 },
+  { type = "memory_word", symbol = "R2", equals = -12 },
+]
+
+[[steps.runs]]
+setup = [{ symbol = "X1", word = 100 }, { symbol = "X2", word = 0 }]
+checks = [{ type = "memory_word", symbol = "R1", equals = 300 }, { type = "memory_word", symbol = "R2", equals = 0 }]

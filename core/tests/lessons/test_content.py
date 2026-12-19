@@ -1,0 +1,72 @@
+"""
+Validates every lesson in content/lessons: referenced sections and programs
+exist, programs assemble, exercise solutions pass their checks and starters
+do not, and predict / quiz steps are well formed.
+"""
+
+from pathlib import Path
+
+import pytest
+
+from cpusim.isa.sic.assembler import assemble
+from cpusim.lessons.checks import grade
+from cpusim.lessons.content import load_units, referenced_sections
+
+ROOT = Path(__file__).resolve().parents[3] / "content" / "lessons"
+STEP_TYPES = {"read", "watch", "predict", "quiz", "exercise"}
+
+UNITS = load_units(ROOT) if ROOT.exists() else []
+LESSONS = [lesson for unit in UNITS for lesson in unit["lessons"]]
+
+
+def instruction_lines(source: str) -> set[int]:
+    result = assemble(source)
+    assert result.ok, result.errors
+    directives = {"START", "END", "WORD", "BYTE", "RESW", "RESB"}
+    return {line.lineno for line in result.listing
+            if line.object_code and (line.mnemonic or "").upper() not in directives}
+
+
+def test_there_are_lessons():
+    assert len(LESSONS) >= 10
+
+
+def test_lesson_ids_are_unique():
+    ids = [lesson.id for lesson in LESSONS]
+    assert len(ids) == len(set(ids))
+
+
+@pytest.mark.parametrize("lesson", LESSONS, ids=lambda lesson: lesson.id)
+def test_lesson(lesson):
+    meta = lesson.meta
+    assert set(meta["title"]) >= {"zh-TW", "en"}
+    zh = lesson.sections["zh-TW"]
+    for section in referenced_sections(meta):
+        assert section in zh, f"missing section {section!r} in zh-TW.md"
+
+    for i, step in enumerate(meta["steps"]):
+        where = f"step {i + 1} ({step['type']})"
+        assert step["type"] in STEP_TYPES, where
+        program = step.get("program", meta.get("program"))
+
+        if step["type"] in ("watch", "predict"):
+            lines = instruction_lines(lesson.program(program))
+            for note in step.get("notes", []):
+                assert note["line"] in lines, f"{where}: note on a non-instruction line"
+        if step["type"] == "predict":
+            assert step["stop_at_line"] in lines, f"{where}: stop_at_line is not an instruction"
+            answer = step["answer"]
+            assert len(answer.keys() & {"register", "symbol", "cc"}) == 1, where
+        if step["type"] == "quiz":
+            assert 0 <= step["answer"] < len(step["choices"]), where
+            for choice in step["choices"]:
+                assert set(choice) >= {"zh-TW", "en"}, where
+        if step["type"] == "exercise":
+            spec = {"static": step.get("static", []), "runs": step.get("runs", [])}
+            assert spec["runs"], f"{where}: an exercise needs at least one run"
+            solved = grade(lesson.program(step["solution"]), spec)
+            failed = [r for r in solved["results"] if not r["ok"]]
+            assert solved["passed"], f"{where}: solution fails {failed}"
+            assert not grade(lesson.program(step["starter"]), spec)["passed"], (
+                f"{where}: the starter program already passes"
+            )
