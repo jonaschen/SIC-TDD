@@ -86,3 +86,12 @@ describe("assembler replay", () => {
     expect(frameAt(process, 99).records).toEqual(process.records);
   });
 });
+
+describe("SIC/XE datapath facts", () => {
+  const retire = (text: string): SimEvent[] => [{ kind: "retire", pc: 0, length: 3, mnemonic: text.split(/\s+/)[0].replace("+", ""), text }];
+  it("reads the addressing mode from the disassembly", () => {
+    expect(stepFacts(retire("LDB    #033(PC)"))).toMatchObject({ immediate: true, pcRelative: true, baseRelative: false });
+    expect(stepFacts(retire("STCH   003(B),X"))).toMatchObject({ baseRelative: true, indexed: true, immediate: false });
+    expect(stepFacts(retire("J      @02A(PC)"))).toMatchObject({ indirect: true });
+  });
+});

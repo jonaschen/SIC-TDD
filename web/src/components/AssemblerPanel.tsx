@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { hex } from "../sim/format";
-import { useStore } from "../store";
+import { useStore, useAddrWidth } from "../store";
 import { useT } from "./useT";
 
 type Tab = "errors" | "listing" | "symbols" | "object";
 
 export function AssemblerPanel() {
   const t = useT();
+  const aw = useAddrWidth();
   const assembly = useStore((s) => s.assembly);
   const [tab, setTab] = useState<Tab>("listing");
   const current: Tab = assembly && !assembly.ok ? "errors" : tab;
@@ -43,7 +44,7 @@ export function AssemblerPanel() {
               {assembly.listing.map((line) => (
                 <tr key={line.lineno}>
                   <td className="muted">{line.lineno}</td>
-                  <td>{line.address !== null ? hex(line.address, 4) : ""}</td>
+                  <td>{line.address !== null ? hex(line.address, aw) : ""}</td>
                   <td>{line.label ?? ""}</td>
                   <td>{line.mnemonic ?? ""}</td>
                   <td>{line.operand ?? ""}</td>
@@ -57,7 +58,7 @@ export function AssemblerPanel() {
           <table className="listing">
             <tbody>
               {Object.entries(assembly.symbols).map(([name, address]) => (
-                <tr key={name}><td>{name}</td><td>{hex(address, 4)}</td></tr>
+                <tr key={name}><td>{name}</td><td>{hex(address, aw)}</td></tr>
               ))}
             </tbody>
           </table>

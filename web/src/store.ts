@@ -376,3 +376,6 @@ export const useStore = create<State>((set, get) => {
 
 /** Hook returning a translate function bound to the current language. */
 export { translate } from "./i18n";
+
+/** Hex digits for an address: 4 for SIC's 32 KB memory, 5 for SIC/XE's 1 MB. */
+export const useAddrWidth = () => useStore((s) => ((s.hello?.describe.isa.memory.size ?? 0) > 0x10000 ? 5 : 4));

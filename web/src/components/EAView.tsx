@@ -39,6 +39,9 @@ function bitFields(e: Explain): Field[] {
   ];
 }
 
+/** Jumps use TA as the new PC; they have no memory operand to show. */
+const JUMPS = new Set(["J", "JEQ", "JGT", "JLT", "JSUB"]);
+
 const signedHex = (v: number, digits: number) => (v < 0 ? `−${hex(-v, digits)}` : hex(v, digits));
 
 export function EAView() {
@@ -91,7 +94,7 @@ export function EAView() {
               {next.indirect_address !== undefined && (
                 <div className="mono">M[{hex(next.ta, width)}] → {t("ea.operandAt")} <b>{hex(next.indirect_address, width)}</b></div>
               )}
-              {next.value !== undefined && (
+              {next.value !== undefined && !JUMPS.has(next.mnemonic) && (
                 <div className="mono" data-testid="ea-value">
                   {t("ea.value")} = <b>{hex(next.value, 6)}</b>
                   {next.mode !== "immediate" && next.operand_address !== undefined && <span className="muted"> (M[{hex(next.operand_address, width)}])</span>}

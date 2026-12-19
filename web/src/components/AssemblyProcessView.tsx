@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { hex } from "../sim/format";
-import { useStore } from "../store";
+import { useStore, useAddrWidth } from "../store";
 import { frameAt, frameCount } from "../viz/assemblerReplay";
 import { useT } from "./useT";
 
 export function AssemblyProcessView() {
   const t = useT();
+  const aw = useAddrWidth();
   const assembly = useStore((s) => s.assembly);
   const process = assembly?.ok ? assembly.process : undefined;
   const total = process ? frameCount(process) : 0;
@@ -45,7 +46,7 @@ export function AssemblyProcessView() {
             <b>{frame.pass === 1 ? t("process.pass1") : t("process.pass2")}</b>
             <span>{t("process.lineOf", { n: frame.index + 1, total: frame.pass === 1 ? process.pass1.length : process.pass2.length })}</span>
             {frame.pass === 1 && frame.locctr !== null && (
-              <span className="mono" data-testid="locctr">LOCCTR = {hex(frame.locctr, 4)}{frame.size ? ` → ${hex(frame.locctr + frame.size, 4)}` : ""}</span>
+              <span className="mono" data-testid="locctr">LOCCTR = {hex(frame.locctr, aw)}{frame.size ? ` → ${hex(frame.locctr + frame.size, aw)}` : ""}</span>
             )}
           </div>
           <div className="process-grid">
@@ -58,7 +59,7 @@ export function AssemblyProcessView() {
                   return (
                     <tr key={line.lineno} className={line.lineno === frame.line ? "current" : done ? "" : "pending"}>
                       <td className="muted">{line.lineno}</td>
-                      <td>{done && line.address !== null ? hex(line.address, 4) : ""}</td>
+                      <td>{done && line.address !== null ? hex(line.address, aw) : ""}</td>
                       <td>{line.label ?? ""}</td>
                       <td>{line.mnemonic ?? ""}</td>
                       <td>{line.operand ?? ""}</td>
@@ -74,7 +75,7 @@ export function AssemblyProcessView() {
               <table className="listing mono" data-testid="process-symtab">
                 <tbody>
                   {frame.symbols.map(([name, address]) => (
-                    <tr key={name} className={name === frame.newSymbol ? "new" : ""}><td>{name}</td><td>{hex(address, 4)}</td></tr>
+                    <tr key={name} className={name === frame.newSymbol ? "new" : ""}><td>{name}</td><td>{hex(address, aw)}</td></tr>
                   ))}
                 </tbody>
               </table>

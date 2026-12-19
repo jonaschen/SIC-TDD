@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { hex, printable } from "../sim/format";
-import { useStore } from "../store";
+import { useStore, useAddrWidth } from "../store";
 import { useT } from "./useT";
 
 const ROW = 16;
@@ -9,6 +9,7 @@ const PAGE = ROW * ROWS;
 
 export function MemoryView() {
   const t = useT();
+  const aw = useAddrWidth();
   const { memory, view, written, assembly, load, memoryFocus } = useStore();
   const offset = load?.offset ?? 0;
   const [base, setBase] = useState(0x1000);
@@ -54,13 +55,13 @@ export function MemoryView() {
           ? `focus ${memoryFocus.tone}`
           : "",
       ].join(" ");
-      const title = `${hex(address, 4)}${symbolAt.has(address) ? ` ${symbolAt.get(address)}` : ""} = ${byte}`;
+      const title = `${hex(address, aw)}${symbolAt.has(address) ? ` ${symbolAt.get(address)}` : ""} = ${byte}`;
       cells.push(<span key={i} className={`byte ${classes}`} title={title}>{hex(byte, 2)}</span>);
       chars.push(printable(byte));
     }
     rows.push(
       <div key={start} className="mem-row">
-        <span className="addr">{hex(start, 4)}</span>
+        <span className="addr">{hex(start, aw)}</span>
         <span className="bytes">{cells}</span>
         <span className="chars">{chars.join("")}</span>
       </div>,

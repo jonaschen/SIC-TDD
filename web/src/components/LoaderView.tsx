@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { hex } from "../sim/format";
 import type { LoadStep } from "../sim/types";
-import { useStore } from "../store";
+import { useStore, useAddrWidth } from "../store";
 import { useT } from "./useT";
 
 export function LoaderView() {
   const t = useT();
+  const aw = useAddrWidth();
   const { assembly, load, dirty, relocate, setMemoryFocus } = useStore();
   const [k, setK] = useState(0);
   const [address, setAddress] = useState("");
@@ -24,13 +25,13 @@ export function LoaderView() {
     if (!load) return "";
     switch (s.kind) {
       case "H":
-        return t("loader.H", { name: s.name, start: hex(load.start, 4), length: hex(s.length, 4), at: hex(load.load_address, 4), offset: hex(load.offset, 4) });
+        return t("loader.H", { name: s.name, start: hex(load.start, aw), length: hex(s.length, aw), at: hex(load.load_address, aw), offset: hex(load.offset, aw) });
       case "T":
-        return t("loader.T", { length: s.length, address: hex(s.address ?? 0, 4) });
+        return t("loader.T", { length: s.length, address: hex(s.address ?? 0, aw) });
       case "M":
-        return t("loader.M", { address: hex(s.address ?? 0, 4), offset: hex(load.offset, 4), before: s.before, after: s.after });
+        return t("loader.M", { address: hex(s.address ?? 0, aw), offset: hex(load.offset, aw), before: s.before, after: s.after });
       case "E":
-        return t("loader.E", { pc: hex(s.pc ?? 0, 4) });
+        return t("loader.E", { pc: hex(s.pc ?? 0, aw) });
     }
   };
 
@@ -47,7 +48,7 @@ export function LoaderView() {
         <form className="goto" onSubmit={submit}>
           <label className="small">{t("loader.address")}</label>
           <input className="mono" value={address} onChange={(e) => setAddress(e.target.value)} size={6}
-            placeholder={load ? hex(load.load_address, 4) : ""} aria-label={t("loader.address")} data-testid="load-address" />
+            placeholder={load ? hex(load.load_address, aw) : ""} aria-label={t("loader.address")} data-testid="load-address" />
           <button type="submit" disabled={!assembly?.ok || dirty}>{t("loader.load")}</button>
           <button type="button" className="link" onClick={() => { setAddress(""); relocate(null); }} disabled={!assembly?.ok || dirty}>
             {t("loader.asAssembled")}

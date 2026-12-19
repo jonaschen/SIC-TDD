@@ -34,6 +34,11 @@ export interface Condition {
   mnemonic?: string[];
   not_mnemonic?: string[];
   reg_write?: string;
+  // SIC/XE addressing, read from the disassembly
+  pc_relative?: boolean;
+  base_relative?: boolean;
+  immediate?: boolean;
+  indirect?: boolean;
 }
 
 export interface Binding {
@@ -64,6 +69,10 @@ export interface StepFacts {
   write: number | null; // last value written to memory
   regWrites: Record<string, number>; // register -> new value (PC excluded)
   device: boolean;
+  pcRelative: boolean;
+  baseRelative: boolean;
+  immediate: boolean;
+  indirect: boolean;
 }
 
 const bytesValue = (hex: unknown) => (typeof hex === "string" && hex ? parseInt(hex, 16) : null);
@@ -108,6 +117,10 @@ export function stepFacts(events: SimEvent[]): StepFacts | null {
     write,
     regWrites,
     device,
+    pcRelative: /\(PC\)/i.test(text),
+    baseRelative: /\(B\)/i.test(text),
+    immediate: /^\+?\w+\s+#/.test(text),
+    indirect: /^\+?\w+\s+@/.test(text),
   };
 }
 
@@ -121,6 +134,10 @@ export function matches(when: Condition, facts: StepFacts): boolean {
   if (when.mnemonic && !when.mnemonic.includes(facts.mnemonic)) return false;
   if (when.not_mnemonic && when.not_mnemonic.includes(facts.mnemonic)) return false;
   if (when.reg_write !== undefined && !(when.reg_write in facts.regWrites)) return false;
+  if (when.pc_relative !== undefined && when.pc_relative !== facts.pcRelative) return false;
+  if (when.base_relative !== undefined && when.base_relative !== facts.baseRelative) return false;
+  if (when.immediate !== undefined && when.immediate !== facts.immediate) return false;
+  if (when.indirect !== undefined && when.indirect !== facts.indirect) return false;
   return true;
 }
 
