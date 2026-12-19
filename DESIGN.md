@@ -1,85 +1,111 @@
-# SIC Emulator Design Document
+# Simulator Core Design
 
-## 1. Architectural Overview
+This document describes the design of the Python core (`core/src/cpusim`) as it is
+implemented. The product-level plan (UI, lessons, roadmap) lives in
+[`docs/PLATFORM_DESIGN.md`](docs/PLATFORM_DESIGN.md).
 
-The SIC (Simplified Instructional Computer) Emulator is designed as a software simulation of the architecture described in Leland L. Beck's *System Software: An Introduction to System Programming*.
+## 1. Layers
 
-The architecture of the emulator strictly adheres to Object-Oriented Design (OOD) principles. The system is highly modularized, with the physical hardware components of the SIC machine modeled as distinct Python classes. This separation of concerns ensures that the emulator is maintainable, testable, and prepared for future extension to the SIC/XE architecture.
+```
+Session ── facade for UIs, lessons and tests (run control, undo, JSON views)
+   │
+   ├── Microarch ── *when* things happen (cycles, stages, stalls)     microarch/
+   │      │
+   │      └── ISA ── *what* each instruction does (decode, execute)   isa/
+   │
+   └── MachineState ── registers + memory + devices, all observable    isa/base.py
+          │
+          └── Trace ── records events per step; reverts them on undo   common/trace.py
+```
 
-The core of the emulation is orchestrated by the `SICMachine` class, which integrates the CPU, Memory, Registers, and I/O Devices, executing the fetch-decode-execute cycle.
+The core has no dependencies outside the Python standard library and never imports UI
+code, so it runs unchanged in CPython, Pyodide (browser) and Jupyter.
 
-## 2. Core Components
+## 2. ISA plug-ins (`isa/`)
 
-### 2.1 Memory (`src/memory.py`)
-- **Responsibility:** Simulates the 32,768-byte byte-addressable memory of the SIC machine.
-- **Design Details:**
-  - Implemented using a mutable `bytearray` to efficiently manage raw byte storage.
-  - Exposes methods for byte-level (`read_byte`, `write_byte`) and word-level (3-byte) access (`read_word`, `write_word`).
-  - Implements strict boundary checking. Word accesses spanning beyond the memory boundary raise errors.
-  - Ensures values written are strictly 24-bit representations (truncated if larger) and are stored in big-endian format.
-  - Employs `memoryview` for optimized word-level access via slice assignments.
+`ISA` (in `isa/base.py`) is the interface every architecture implements:
 
-### 2.2 Registers (`src/registers.py`)
-- **Responsibility:** Manages the CPU registers defined by the SIC architecture (A, X, L, PC, SW) and placeholders for SIC/XE registers (B, S, T, F).
-- **Design Details:**
-  - Uses a Python descriptor class (`Register`) to enforce bitwise truncation transparently on assignment. Standard registers are restricted to 24 bits, while the Floating-point register (F) is 48 bits.
-  - The Status Word (SW) register handles condition codes (ASCII representation), mode bits (Supervisor/User), and interrupt codes via bitwise operations.
-  - Enables intuitive syntax for register access and modification (e.g., `cpu.registers.A = value`).
+| Method | Responsibility |
+|---|---|
+| `create_state()` | A reset `MachineState` with the ISA's register file and memory geometry |
+| `decode(state, pc)` | Build a `DecodedInst`. Must not change state. Unknown bytes decode with `mnemonic=None` instead of raising, so disassembly views never fail |
+| `execute(state, inst)` | Apply the instruction, including the PC update. May raise `Trap` or `IllegalInstruction` |
+| `take_trap(state, trap)` | Enter the interrupt handler (default: re-raise) |
+| `disassemble(inst)`, `describe()` | Text and static metadata for UIs |
+| `is_halt(...)` | Program-stop convention; by default a jump to itself (`J *`) |
 
-### 2.3 CPU (`src/cpu.py`)
-- **Responsibility:** Orchestrates the fetch-decode-execute cycle.
-- **Design Details:**
-  - Fetches instructions from memory using the address currently stored in the Program Counter (PC).
-  - Uses an `opcodes` mapping dictionary to translate 8-bit opcodes into specific handler methods (e.g., `_lda`, `_add`, `_j`).
-  - Implements hardware-level protections, such as raising exceptions for unimplemented instructions, restricted operations in User mode, and illegal memory access.
+`DecodedInst` carries `src_regs`, `dst_regs`, `op_class`, `mem_read` / `mem_write` and
+`privileged` in addition to the bit `fields`. Pipeline models will detect hazards from
+these fields alone, so they work for every ISA.
 
-### 2.4 Instruction (`src/instruction.py`)
-- **Responsibility:** Encapsulates a single machine instruction word and provides utility methods for decoding its fields.
-- **Design Details:**
-  - Validates that the raw instruction is within the 24-bit integer limit upon instantiation.
-  - Uses `__slots__ = ("_word",)` to minimize memory footprint and optimize attribute access speed.
-  - Extracts the opcode, flag bits (X bit for indexed addressing), and the 15-bit address field.
-  - Prepares the groundwork for parsing Format 2 (16-bit) and Format 3/4 (24/32-bit) instructions required for SIC/XE.
+ISAs are looked up by id through `isa.get_isa("sic")`.
 
-### 2.5 I/O Devices (`src/devices.py`)
-- **Responsibility:** Manages external interactions through simulated hardware devices mapping 8-bit device IDs to implementations.
-- **Design Details:**
-  - Utilizes a `DeviceManager` to maintain the registry of devices.
-  - Defines an `IODevice` base class to specify the interface for operations: `test`, `read`, `write`, and `reset`.
-  - Concrete device classes like Console, Tape, and Disk are modeled. Storage devices are implemented with a `FileBackedDevice` using `io.BytesIO` buffers, mimicking raw byte streams.
+### SIC (`isa/sic/`)
 
-### 2.6 Loader (`src/loader.py`)
-- **Responsibility:** Reads assembled object code formats and loads them into memory.
-- **Design Details:**
-  - Capable of parsing standard SIC/XE object code records (Header, Text, Modification, End).
-  - Handles the relocation of code utilizing Modification (M) records.
-  - Exposes robust error handling for malformed object structures.
+| Module | Role |
+|---|---|
+| `opcodes.py` | The single instruction table (mnemonic, opcode, format, class, operand registers, privilege). Both the decoder and the assembler's OPTAB are built from it |
+| `registers.py` | `Registers`: A, X, L, PC, SW (24-bit), B, S, T (24-bit), F (48-bit); `mode` maps to SW bit 6 |
+| `instruction.py` | `Instruction`: a raw Format 2/3 word with field accessors and range validation |
+| `isa.py` | `SIC`: decode (with a decode cache validated against memory, so self-modifying code is safe), execute, interrupt entry, disassembly |
+| `semantics.py` | One handler per instruction, memory protection and privileged-instruction checks |
+| `loader.py` | H/T/M/E object-code loader with relocation |
+| `assembler/` | Line parser, SYMTAB, OPTAB, directive handlers (Strategy pattern), Pass 1 |
 
-### 2.7 Assembler (`src/assembler/`)
-- **Responsibility:** Converts SIC assembly language source code into intermediate states (Pass One) and ultimately into executable object code (Pass Two, pending).
-- **Design Details:**
-  - **PassOne:** Scans the assembly file to build the `SymbolTable` and calculates the total program length via the Location Counter (`locctr`).
-  - **Parser:** A robust `LineParser` interprets source text to distinguish between labels, mnemonics, operands, and comments.
-  - **OpcodeTable:** Provides mnemonic-to-opcode resolution.
-  - **DirectiveHandlers:** Employs the Strategy Pattern to decouple parsing logic for specific assembler directives (`START`, `END`, `WORD`, `BYTE`, `RESW`, `RESB`) from the main `PassOne` engine.
+Interrupts: SW (with the interrupt code in bits 16–23) and PC are saved at `0x00`/`0x03`,
+and new SW/PC loaded from `0x06`/`0x09`. User-mode programs may not access addresses
+below `0x1000` (code 2) or execute privileged instructions (code 1); `SVC n` raises code `n`.
 
-### 2.8 Machine Integration (`src/machine.py`)
-- **Responsibility:** Serves as the top-level container that wires up the Memory, Registers, CPU, and Device Manager.
-- **Design Details:**
-  - Acts as the primary API for running tests or external interfaces against the emulator.
-  - Implements a generic `step()` method to advance the CPU state and helper functions to bulk-load programs directly into memory or parse complete object codes.
+## 3. Microarchitecture plug-ins (`microarch/`)
 
-## 3. Key Design Patterns & Principles Applied
+`Microarch` drives an ISA: `step_instruction()` advances to the next retired instruction,
+`tick()` advances one clock cycle, and `undo(n)` reverts steps and restores the counters
+(`cycles`, `retired`, CPI). It uses a **functional-first, timing-directed** model: the ISA's
+`execute()` is the only definition of correctness, and timing models only schedule
+instructions. Every model must leave exactly the same architectural state as the
+functional model, which makes differential testing possible.
 
-1. **Single Responsibility Principle (SRP):** Each class encapsulates a specific functional domain. For example, `Memory` handles only data storage and boundaries, while `CPU` strictly coordinates instruction execution.
-2. **Descriptor Pattern:** The `Register` class is a custom Python descriptor, automatically applying 24-bit bounds checking without cluttering the `Registers` class with boiler-plate getter/setter logic.
-3. **Strategy Pattern:** `DirectiveHandler` sub-classes define specific behaviors for parsing different assembly directives, making the assembler highly extensible for new pseudo-ops.
-4. **Facade Pattern:** `SICMachine` hides the complexities of bootstrapping individual emulator components, presenting a unified interface for operation.
+Implemented: `FunctionalModel`: one instruction per cycle.
 
-## 4. Extensibility to SIC/XE
+## 4. Observable state, events and undo
 
-The architecture was intentionally built with the upcoming transition to SIC/XE in mind:
-- **Expanded Memory & Registers:** The `Memory` module can logically be expanded from 32KB to 1MB. Placeholder properties for extended registers (B, S, T, F) already exist in the `Registers` file.
-- **Instruction Decoding:** The `Instruction` object is prepared to handle different length instructions (Format 1 to 4) dynamically. A `FORMAT_MAP` logic hook exists in `CPU.fetch` to adjust the PC based on varying instruction sizes.
-- **Addressing Modes:** The decoder is modularized to compute effective addresses, enabling the seamless integration of immediate, indirect, base-relative, and PC-relative addressing.
-- **Relocation support:** The `Loader` already supports parsing Modification (M) records, which are fundamental to SIC/XE's dynamically loadable programs.
+`Memory`, `RegisterFile` and `DeviceManager` report changes to the `Trace` they are
+attached to, but only while a step is open. Loading a program or editing state from a UI
+therefore does not enter the undo history.
+
+| Event | Emitted when | Reverts |
+|---|---|---|
+| `RegWrite(reg, old, new)` | a register changes value | yes |
+| `MemWrite(addr, old, new)` | memory bytes change | yes |
+| `MemRead(addr, data)` | memory is read during a step (including instruction fetch) | — |
+| `DeviceIO(device, op, value)` | `test` / `read` / `write` on a device | yes, if the device supports `snapshot()` / `restore()` |
+| `TrapTaken(code, reason)` | an architectural trap is taken | — |
+| `Retire(pc, length, mnemonic, text)` | an instruction completes | — |
+
+Because state components report events themselves, instruction semantics cannot bypass
+tracing. `Trace.undo(state, n)` replays the events of the last `n` steps in reverse.
+A step is committed even when the instruction raises, so partial effects can be undone.
+`peek()` / `restore()` on memory and `restore()` on registers bypass tracing; they are
+used by UIs and by undo.
+
+The history is bounded (`max_history`, default 100,000 steps).
+
+## 5. Memory (`memory/`)
+
+`Memory(size, word_size, byteorder)` is byte-addressable with bounds checks. SIC uses
+32 KB with 3-byte big-endian words; SIC/XE (1 MB) and RV32I (4-byte little-endian words)
+use the same class with different parameters. Cache models will sit in front of it.
+
+## 6. Session (`session.py`)
+
+`Session(isa=..., microarch=...)` is the only API the web front end will use:
+`load_program`, `load_object_code`, `step(n)`, `run(max_steps)` (stops on halt, breakpoint
+or limit), `undo(n)`, `reset()`, `snapshot()`, `read_memory()`, `drain_events()` and
+`describe()`. All return values are JSON-serializable, ready for the Pyodide bridge.
+
+## 7. Testing
+
+- pytest suite under `core/tests`, mirroring `src/`; run with `cd core && pytest`.
+- Property-style test: random programs run *k* steps then undo *k* steps must restore the
+  exact initial registers and memory.
+- CI (`.github/workflows/core.yml`) runs ruff and pytest on Python 3.11–3.13.

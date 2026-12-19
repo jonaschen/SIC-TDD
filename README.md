@@ -13,84 +13,51 @@ We aim to build a faithful software simulation of the SIC architecture, later ex
 
 ## 📌 Goals
 
-- ✔ Emulate the SIC CPU and memory
-- ✔ Support core SIC instructions and addressing modes
-- ⏳ Eventually extend to **SIC/XE**
-- 🧪 Fully tested with unit tests using TDD
-- 🧱 Modular and extensible via Object-Oriented Design
+The project is growing from a SIC emulator into a **browser-based, visual self-learning tool for CPU architecture**:
+
+- Pluggable **ISAs**: SIC → SIC/XE → RISC-V (RV32I)
+- Pluggable **microarchitectures**: functional → multi-cycle → 5-stage pipeline → branch prediction → caches → out-of-order
+- Guided, auto-checked lessons (Traditional Chinese first, English supported)
+- Runs entirely in the browser (Python core via Pyodide), no install needed
+
+See [`docs/PLATFORM_DESIGN.md`](docs/PLATFORM_DESIGN.md) for the full plan and [`ROADMAP.md`](ROADMAP.md) for progress.
 
 ---
 
-## 🧩 Architecture Overview
+## 🧩 Repository Layout
 
-### Core Components
+```
+core/                     Python simulator core (package: cpusim)
+  src/cpusim/
+    common/               bit helpers, events, trace (undo), generic register file
+    memory/               byte-addressable RAM (size / word size / byte order are parameters)
+    devices.py            I/O devices and the device manager
+    isa/                  ISA plug-ins: base interface + registry
+      sic/                SIC: opcode table, decoder, semantics, loader, assembler (Pass 1)
+    microarch/            microarchitecture plug-ins: base interface + functional model
+    session.py            facade used by UIs, lessons and tests
+  tests/                  pytest suite mirroring src/
+docs/                     design documents
+```
 
-| Module         | Description |
-|----------------|-------------|
-| `memory.py`    | Implements 32K byte-addressable memory |
-| `registers.py` | Implements SIC registers: A, X, L, PC, SW |
-| `instruction.py` | Abstract base and concrete instruction classes |
-| `cpu.py`       | The SIC processor: fetch-decode-execute cycle |
-| `machine.py`   | Integrates CPU + Memory + Loader |
-| `assembler/`   | Converts SIC assembly to object code (Pass 1 implemented) |
-| `tests/`       | Unit tests for all components |
+## 🚀 Quick Start
 
----
+```bash
+cd core
+pip install -e ".[dev]"
+pytest
+```
 
-## ✅ Completed Tasks
+```python
+from cpusim.session import Session
 
-### Core Emulator
-- **Memory**: 32KB byte-addressable memory with read/write operations (byte and word).
-- **Registers**: Implementation of A, X, L, PC, SW registers.
-- **CPU**: Fetch-Decode-Execute cycle loop.
-- **Instructions**:
-    - Load/Store: `LDA`, `STA`
-    - Arithmetic: `ADD`, `SUB`
-    - Comparison: `COMP`
-    - Jump: `J`, `JEQ`
-- **Machine**: Integration of CPU and Memory.
-
-### Assembler (Pass 1)
-- **Parser**: Parsing of assembly lines into Label, Mnemonic, and Operand.
-- **Symbol Table**: Management of labels and addresses.
-- **Opcode Table**: Lookup for mnemonic opcodes.
-- **Directive Handling**: Support for `START`, `END`, `WORD`, `BYTE`, `RESW`, `RESB`.
-- **Pass One Logic**: Address assignment and symbol table generation.
-
----
-
-## 📝 TODO List
-
-The following tasks are planned for future development:
-
-1. **Assembler Pass 2**
-   - Generate Object Code for instructions.
-   - Generate Header (H), Text (T), and End (E) records.
-   - Handle forward references using the symbol table.
-
-2. **Additional Instructions**
-   - Implement Index Register instructions: `LDX`, `STX`.
-   - Implement Linkage Register instructions: `JSUB`, `RSUB`.
-   - Implement Loop/Index comparison: `TIX`.
-   - Implement I/O instructions: `RD`, `WD`, `TD`.
-   - Implement remaining arithmetic/logic: `MUL`, `DIV`, `AND`, `OR`.
-
-3. **Loader**
-   - Implement an Absolute Loader to parse Object Code files and load them into memory.
-
-4. **SIC/XE Extension**
-   - 1MB Memory support.
-   - Additional Registers (B, S, T, F).
-   - Floating Point Arithmetic (`ADDF`, `SUBF`, `MULF`, `DIVF`).
-   - Format 4 Instructions (Extended Addressing).
-   - Register-to-Register Instructions (Format 2).
-   - Immediate and Indirect Addressing modes.
-
-5. **I/O Device Simulation**
-   - Simulate input and output devices (e.g., keyboard, display, file).
-
-6. **Integration Testing**
-   - End-to-end tests: Assemble a source file -> Load Object Code -> Run in Emulator -> Verify Output.
+s = Session(isa="sic", microarch="functional")
+s.load_object_code(object_code)   # H/T/M/E records; sets the PC
+s.step()                          # one instruction
+s.run()                           # until halt (J *), breakpoint or step limit
+s.undo()                          # reverse execution
+s.snapshot(), s.drain_events()    # JSON-friendly views for UIs
+```
 
 ---
 
