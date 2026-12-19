@@ -50,7 +50,8 @@ ISAs are looked up by id through `isa.get_isa("sic")`.
 | `isa.py` | `SIC`: decode (with a decode cache validated against memory, so self-modifying code is safe), execute, interrupt entry, disassembly |
 | `semantics.py` | One handler per instruction, memory protection and privileged-instruction checks |
 | `loader.py` | H/T/M/E object-code loader with relocation |
-| `assembler/` | Line parser, SYMTAB, OPTAB, directive handlers (Strategy pattern), Pass 1 |
+| `assembler/` | Line parser, SYMTAB, OPTAB, directive handlers (Strategy pattern), Pass 1, Pass 2 (object program + listing); `assemble()` collects errors with line numbers |
+| `examples/` | Example programs (Beck Fig. 2.1 COPY) |
 
 Interrupts: SW (with the interrupt code in bits 16–23) and PC are saved at `0x00`/`0x03`,
 and new SW/PC loaded from `0x06`/`0x09`. User-mode programs may not access addresses

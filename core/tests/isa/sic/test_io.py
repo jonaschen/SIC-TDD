@@ -32,6 +32,7 @@ class TestIO(unittest.TestCase):
         # Setup device ID 0xF1 as a ready device
         device = MockDevice(ready=True)
         self.machine.device_manager.add_device(0xF1, device)
+        self.memory.write_byte(0x00F1, 0xF1)  # device number byte at the operand address
 
         # Instruction TD 0xF1 (Opcode 0xE0, Address 0xF1)
         self.memory.write_word(0x2000, 0xE000F1)
@@ -44,6 +45,7 @@ class TestIO(unittest.TestCase):
     def test_td_instruction_busy(self):
         device = MockDevice(ready=False)
         self.machine.device_manager.add_device(0xF2, device)
+        self.memory.write_byte(0x00F2, 0xF2)  # device number byte at the operand address
 
         # Instruction TD 0xF2
         self.memory.write_word(0x2000, 0xE000F2)
@@ -57,6 +59,7 @@ class TestIO(unittest.TestCase):
         device = MockDevice()
         device.read_data = [0xAB]
         self.machine.device_manager.add_device(0xF3, device)
+        self.memory.write_byte(0x00F3, 0xF3)  # device number byte at the operand address
 
         # Instruction RD 0xF3
         self.memory.write_word(0x2000, 0xD800F3)
@@ -71,6 +74,7 @@ class TestIO(unittest.TestCase):
     def test_wd_instruction(self):
         device = MockDevice()
         self.machine.device_manager.add_device(0xF4, device)
+        self.memory.write_byte(0x00F4, 0xF4)  # device number byte at the operand address
 
         # Instruction WD 0xF4
         self.memory.write_word(0x2000, 0xDC00F4)

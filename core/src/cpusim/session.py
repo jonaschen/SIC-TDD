@@ -78,6 +78,21 @@ class Session:
 
         Loader(self.state).load(object_code, load_address)
 
+    def assemble(self, source: str, load: bool = True):
+        """
+        Assemble ``source`` for this session's ISA. If it assembles without
+        errors and ``load`` is true, the machine is reset and the program loaded.
+        """
+        if self.isa_id != "sic":
+            raise NotImplementedError(f"No assembler for ISA {self.isa_id!r} yet.")
+        from .isa.sic.assembler import assemble
+
+        result = assemble(source)
+        if result.ok and load:
+            self.reset()
+            self.load_object_code(result.object_code)
+        return result
+
     # --- Run control ---
 
     def step(self, n: int = 1) -> int:

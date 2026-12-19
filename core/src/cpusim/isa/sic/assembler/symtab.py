@@ -52,3 +52,7 @@ class SymbolTable:
             KeyError: If the symbol does not exist.
         """
         return self._symbols[label.upper()]
+
+    def as_dict(self) -> dict[str, int]:
+        """A copy of the table, in definition order."""
+        return dict(self._symbols)
