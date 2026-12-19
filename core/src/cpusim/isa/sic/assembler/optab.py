@@ -31,6 +31,10 @@ class OpcodeTable:
         """
         return self._opcodes[mnemonic.upper()]
 
+    def size(self, mnemonic: str) -> int:
+        """Bytes the instruction occupies (every SIC instruction is 3 bytes)."""
+        return 3
+
     def is_mnemonic(self, mnemonic: str) -> bool:
         """
         Checks if a mnemonic exists in the OPTAB.

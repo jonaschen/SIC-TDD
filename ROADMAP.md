@@ -10,7 +10,7 @@ The phases, scope and exit criteria are defined in
 | P2 | Web MVP: Vite + React, Pyodide worker, editor, register / memory views, step / undo | ✅ Done |
 | P3 | Lesson engine + units U1–U2 (first version for students) | ✅ Done |
 | P4 | System-software visualization (assembler, loader) + simple datapath diagram | ✅ Done |
-| P5 | SIC/XE: formats 1–4, `nixbpe` addressing, effective-address visualizer | ⏳ Next |
+| P5 | SIC/XE: formats 1–4, `nixbpe` addressing, effective-address visualizer | 🟡 Core done, polish left |
 | P6 | RISC-V RV32I + side-by-side comparison mode | ⏳ |
 | P7 | Multi-cycle and 5-stage pipeline, hazards, forwarding, branch predictors | ⏳ |
 | P8 | Cache hierarchy and visualization | ⏳ |
@@ -71,6 +71,27 @@ The phases, scope and exit criteria are defined in
 - Declarative **datapath** diagrams (`content/datapaths/*.json`: components, wires, event bindings) and a renderer; the SIC functional model's diagram lights up the paths of the last instruction with the values on the wires
 - Lesson engine: `predict` questions about the assembly (`symbol_address`, `object_code_line`, `program_length`), programs on `read` / `quiz` steps, checks `symbol`, `program_length`, `relocatable`, runs at a `load_address`
 - Unit U3 (3 lessons: Pass 1, Pass 2 and the object program, loader and relocation); U1-02 now introduces the datapath
+
+## P5 — delivered so far
+
+- `sicxe` ISA (`cpusim.isa.sicxe`): formats 1–4, n i x b p e decoding, simple / immediate / indirect / SIC-compatible addressing, PC- and base-relative TA, 1 MB memory, registers B S T F, register-to-register instructions, SHIFTL/R, TIXR, 48-bit floating point (LDF/STF/ADDF/SUBF/MULF/DIVF/COMPF/FIX/FLOAT/NORM); SIO/HIO/TIO/SSK/STI are not simulated
+- SIC semantics generalized: one set of handlers serves both ISAs (operand / store address helpers read the decoded addressing fields)
+- SIC/XE assembler on the shared passes: `#`, `@`, `+`, `BASE` / `NOBASE`, PC-relative first then base-relative, format 4 M records; Beck Fig. 2.5 COPY assembles to Fig. 2.8 **byte for byte** and runs (also relocated)
+- `WORD SYMBOL` (pointer constants, relocated with `M…06`) in both assemblers
+- Monitor moved to the top of memory and L points at it, so programs that return to their caller halt wherever they are loaded
+- `ISA.explain()` + API `view.next`: how the next instruction finds its operand; **effective-address panel** (bit fields, mode, TA formula, operand)
+- API `set_isa`, examples per ISA; memory sync from `mem_write` events (full compare only after fast runs, undo or trace overflow)
+- Web: ISA selector (sandbox program kept per ISA), XE syntax highlighting, XE registers; lessons can set `isa`
+- Unit U4 (3 lessons: formats and registers, addressing modes, PC / base relative and format 4)
+
+## Next session (P5 polish, then P6)
+
+- Datapath diagram for `sicxe-functional` (currently "no diagram yet"); `+3` adder is SIC-specific
+- Assembler-process panel for XE (works, but no BASE / format hints); EQU, literals (`=C'EOF'`, LTORG), ORG, program blocks and control sections are not implemented yet
+- Memory view / loader show 4-digit addresses; use 5 digits for 1 MB memory
+- English text for lessons; review U4 wording with a student
+- Traced speed dropped to ~66k instr/s (generic addressing); optimise the SIC fast path if needed
+- Then P6: RISC-V RV32I + side-by-side comparison
 
 ## Known items carried forward
 

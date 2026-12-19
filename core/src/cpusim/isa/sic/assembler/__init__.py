@@ -88,9 +88,14 @@ def assemble(source: str) -> AssemblyResult:
     Assemble SIC source. Never raises for errors in the source: they are
     collected in ``result.errors`` (sorted by line) and ``object_code`` is empty.
     """
+    return assemble_with(source, PassOne(), PassTwo())
+
+
+def assemble_with(source: str, first: PassOne, second: PassTwo) -> AssemblyResult:
+    """Run the two passes (SIC/XE plugs in its own) and collect the result."""
     errors: list[AssemblyError] = []
-    symtab, pass_one = PassOne().run(source.splitlines(), errors=errors)
-    two = PassTwo().run(symtab, pass_one, errors)
+    symtab, pass_one = first.run(source.splitlines(), errors=errors)
+    two = second.run(symtab, pass_one, errors)
 
     listing = [_listing_line(line, two.code.get(line.lineno, b"")) for line in pass_one.lines]
     errors.sort(key=lambda e: e.line)
@@ -122,4 +127,4 @@ def _listing_line(line: SourceLine, data: bytes) -> ListingLine:
     )
 
 
-__all__ = ["AssemblyError", "AssemblyResult", "ListingLine", "assemble"]
+__all__ = ["AssemblyError", "AssemblyResult", "ListingLine", "assemble", "assemble_with"]

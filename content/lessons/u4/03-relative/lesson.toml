@@ -1,0 +1,55 @@
+id = "u4-03-relative"
+order = 3
+isa = "sicxe"
+title = { "zh-TW" = "PC 相對、基底相對與格式 4", en = "PC-relative, base-relative and format 4" }
+summary = { "zh-TW" = "12 位元的 disp 怎麼指到 1 MB 的記憶體：b、p、e 位元。", en = "How a 12-bit displacement reaches 1 MB of memory: the b, p and e bits." }
+program = "rel.asm"
+panels = ["ea", "registers", "assembler"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "watch"
+section = "watch"
+notes = [
+  { line = 4, section = "note-pc" },
+  { line = 6, section = "note-back" },
+  { line = 9, section = "note-base" },
+  { line = 10, section = "note-format4" },
+]
+
+[[steps]]
+type = "predict"
+section = "predict-jlt"
+answer = { object_code_line = 6 }
+explain = "predict-jlt-explain"
+
+[[steps]]
+type = "predict"
+section = "predict-stch"
+answer = { object_code_line = 9 }
+explain = "predict-stch-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-relocation"
+choices = [
+  { "zh-TW" = "因為格式 4 的指令比較長", en = "Because format 4 instructions are longer" },
+  { "zh-TW" = "格式 4 存的是絕對位址，程式搬家就要改；PC 相對的位移在搬家後不變", en = "Format 4 holds an absolute address that changes when the program moves; a PC-relative displacement does not" },
+  { "zh-TW" = "因為 JSUB 是副程式呼叫", en = "Because JSUB calls a subroutine" },
+  { "zh-TW" = "格式 3 的指令也都需要 M 紀錄", en = "Format 3 instructions need M records too" },
+]
+answer = 1
+explain = "quiz-relocation-explain"
+
+[[steps]]
+type = "exercise"
+section = "task"
+starter = "starter.asm"
+solution = "solution.asm"
+hints = ["hint-1", "hint-2"]
+
+[[steps.runs]]
+checks = [{ type = "halts" }, { type = "memory_word", symbol = "RESULT", equals = 7 }]

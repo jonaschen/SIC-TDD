@@ -26,6 +26,7 @@ export interface View {
   memory_blocks: MemoryBlock[];
   executed?: number;
   undone?: number;
+  next?: Explain | null; // how the instruction at the PC will find its operand
   reason?: "halted" | "breakpoint" | "max_steps" | "error";
   error?: string; // with reason "error": the program reached an illegal instruction
 }
@@ -90,6 +91,25 @@ export interface AssemblyResult {
   entry: number;
   relocatable: boolean;
   process?: AssemblyProcess;
+}
+
+/** cpusim.isa.sic.semantics.explain: the target-address calculation of one instruction. */
+export interface Explain {
+  pc: number;
+  length: number;
+  raw: string; // hex
+  mnemonic: string | null;
+  text: string;
+  fields: Record<string, number>;
+  mode?: "simple" | "immediate" | "indirect";
+  base?: "direct" | "pc" | "base";
+  sic?: boolean; // SIC-compatible format (n = i = 0)
+  terms?: { name: string; value: number }[];
+  ta?: number;
+  indirect_address?: number;
+  operand_address?: number;
+  value?: number;
+  out_of_range?: boolean;
 }
 
 export interface RegisterInfo {

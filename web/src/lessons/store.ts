@@ -102,6 +102,8 @@ export const useCourse = create<CourseState>((set, get) => {
     const sim = useSim.getState();
     try {
       if (hasProgram(step)) await sim.init(); // the simulator may still be starting
+      const isa = current.isa ?? "sic";
+      if (useSim.getState().isa !== isa) await sim.setIsa(isa);
       if (step.type === "watch" || step.type === "read" || step.type === "quiz") {
         if (step.program !== undefined && step.program !== useSim.getState().source) await sim.loadProgram(step.program);
       }

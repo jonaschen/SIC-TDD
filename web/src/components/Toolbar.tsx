@@ -3,7 +3,10 @@ import { useT } from "./useT";
 
 const SPEEDS = [1, 2, 5, 10, 30, 0]; // steps per second; 0 = max
 
-export function Toolbar({ examples = true }: { examples?: boolean }) {
+const ISA_NAMES: Record<string, string> = { sic: "SIC", sicxe: "SIC/XE" };
+
+/** `sandbox`: also offer the ISA and example program choosers (lessons decide those themselves). */
+export function Toolbar({ sandbox = true }: { sandbox?: boolean }) {
   const t = useT();
   const s = useStore();
   const ready = s.phase === "ready";
@@ -44,7 +47,13 @@ export function Toolbar({ examples = true }: { examples?: boolean }) {
         </label>
       )}
       <span className="grow" />
-      {examples && <label className="speed">
+      {sandbox && <label className="speed">
+        {t("toolbar.isa")}
+        <select value={s.isa} onChange={(e) => s.setIsa(e.target.value, true)} disabled={!ready || busy} data-testid="isa">
+          {(s.hello?.isas ?? ["sic"]).map((id) => <option key={id} value={id}>{ISA_NAMES[id] ?? id}</option>)}
+        </select>
+      </label>}
+      {sandbox && <label className="speed">
         {t("toolbar.example")}
         <select value="" onChange={(e) => e.target.value && s.loadExample(e.target.value)} disabled={!ready || busy}
           data-testid="examples">

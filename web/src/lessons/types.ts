@@ -32,12 +32,13 @@ export type Step =
   | { type: "quiz"; text: Localized; choices: Localized[]; answer: number; explain?: Localized; program?: string }
   | { type: "exercise"; text: Localized; starter: string; spec: CheckSpec; hints: Localized[] };
 
-export type PanelId = "registers" | "memory" | "console" | "assembler" | "datapath" | "process" | "loader";
+export type PanelId = "registers" | "memory" | "console" | "assembler" | "datapath" | "process" | "loader" | "ea";
 
 export interface Lesson {
   id: string;
   title: Localized;
   summary: Localized;
+  isa?: string; // "sic" (default) or "sicxe"
   panels: PanelId[] | null;
   steps: Step[];
 }

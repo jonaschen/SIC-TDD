@@ -287,3 +287,16 @@ p.feedback { margin: 0; }
 .records .f0 { font-weight: 700; color: var(--c-label); }
 .loader-explain { margin: 8px 0 4px; font-size: 13px; }
 .loader-body .stepper { margin-bottom: 6px; }
+
+/* ---------- Effective address ---------- */
+.ea-body { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.ea-inst .tag { margin-left: 8px; font-size: 11px; padding: 1px 6px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-family: var(--sans); }
+.bitfields { display: flex; flex-wrap: wrap; gap: 2px; }
+.bitfield { display: flex; flex-direction: column; align-items: center; border: 1px solid var(--border); border-radius: 4px; padding: 2px 5px; background: var(--bg); }
+.bitfield .bits { font-size: 13px; letter-spacing: 1px; }
+.bitfield .name { font-size: 10px; color: var(--muted); }
+.bitfield.op { background: color-mix(in srgb, var(--c-keyword) 12%, transparent); }
+.bitfield.flag.on { background: color-mix(in srgb, var(--c-label) 22%, transparent); border-color: var(--c-label); font-weight: 700; }
+.bitfield.addr { background: color-mix(in srgb, var(--c-number) 10%, transparent); }
+.ea-explain { margin: 0; padding-left: 18px; }
+.ea-formula .term-name { color: var(--muted); font-size: 11px; }

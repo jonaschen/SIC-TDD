@@ -75,22 +75,14 @@ class Session:
         Load H/T/M/E object code (relocated to ``load_address`` if given); sets
         the PC from the E record. Returns the loader's step-by-step ``LoadResult``.
         """
-        if self.isa_id != "sic":
-            raise NotImplementedError(f"No object code loader for ISA {self.isa_id!r} yet.")
-        from .isa.sic.loader import Loader
-
-        return Loader(self.state).load(object_code, load_address)
+        return self.isa.loader(self.state).load(object_code, load_address)
 
     def assemble(self, source: str, load: bool = True):
         """
         Assemble ``source`` for this session's ISA. If it assembles without
         errors and ``load`` is true, the machine is reset and the program loaded.
         """
-        if self.isa_id != "sic":
-            raise NotImplementedError(f"No assembler for ISA {self.isa_id!r} yet.")
-        from .isa.sic.assembler import assemble
-
-        result = assemble(source)
+        result = self.isa.assemble(source)
         if result.ok and load:
             self.reset()
             self.load_object_code(result.object_code)

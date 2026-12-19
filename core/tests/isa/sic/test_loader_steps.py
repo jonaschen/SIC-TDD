@@ -67,3 +67,16 @@ def test_m_record_without_a_sign_adds_the_offset():
 def test_bad_records_are_reported():
     with pytest.raises(ObjectProgramError, match="Record 2"):
         Loader(Session().state).load("HX     000000000003\nQ123")
+
+
+def test_word_can_hold_the_address_of_a_symbol():
+    source = "P START 0\nF LDA @Q\n J *\nQ WORD V\nV WORD 42\n END F\n"
+    sic = assemble("P START 0\nF LDA Q\n J *\nQ WORD V\nV WORD 42\n END F\n")
+    assert "M00000606" in sic.object_code.splitlines()  # the pointer is relocated
+    session = Session()
+    session.load_object_code(sic.object_code, load_address=0x2000)
+    assert session.memory.read_word(0x2006) == 0x2009
+    from cpusim.isa.sicxe.assembler import assemble as assemble_xe
+
+    xe = assemble_xe(source)
+    assert xe.ok and "M00000606" in xe.object_code.splitlines()

@@ -1,0 +1,60 @@
+id = "u4-02-addressing"
+order = 2
+isa = "sicxe"
+title = { "zh-TW" = "定址模式：簡單、立即（#）與間接（@）", en = "Addressing modes: simple, immediate (#) and indirect (@)" }
+summary = { "zh-TW" = "n、i 兩個位元決定運算元怎麼取得。", en = "The n and i bits decide how the operand is obtained." }
+program = "modes.asm"
+panels = ["ea", "registers", "memory"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "watch"
+section = "watch"
+notes = [
+  { line = 2, section = "note-simple" },
+  { line = 3, section = "note-immediate" },
+  { line = 5, section = "note-indirect" },
+]
+
+[[steps]]
+type = "predict"
+section = "predict-immediate"
+stop_at_line = 3
+answer = { register = "A", format = "hex" }
+explain = "predict-immediate-explain"
+
+[[steps]]
+type = "predict"
+section = "predict-indirect"
+stop_at_line = 5
+answer = { register = "A", format = "dec" }
+explain = "predict-indirect-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-store"
+choices = [
+  { "zh-TW" = "把 A 存到位址 5", en = "Store A at address 5" },
+  { "zh-TW" = "把 5 存到 A", en = "Put 5 into A" },
+  { "zh-TW" = "沒有意義：立即數不是記憶體位置，不能當作存放的目的地", en = "Meaningless: an immediate value is not a memory location to store into" },
+  { "zh-TW" = "把 A 存到 A 指到的位址", en = "Store A where A points" },
+]
+answer = 2
+explain = "quiz-store-explain"
+
+[[steps]]
+type = "exercise"
+section = "task"
+starter = "starter.asm"
+solution = "solution.asm"
+hints = ["hint-1"]
+
+[[steps.runs]]
+checks = [{ type = "halts" }, { type = "memory_word", symbol = "DEST", equals = 11 }]
+
+[[steps.runs]]
+setup = [{ symbol = "PTR", address_of = "VALY" }]
+checks = [{ type = "halts" }, { type = "memory_word", symbol = "DEST", equals = 22 }]

@@ -53,9 +53,14 @@ class PassOne:
     builds the symbol table (SYMTAB) and calculates the program length.
     """
 
-    def __init__(self):
+    def __init__(self, optab: OpcodeTable | None = None, zero_size: frozenset[str] = frozenset()):
+        """
+        ``optab`` gives instruction sizes (SIC/XE has formats 1-4);
+        ``zero_size`` lists directives that occupy no memory (e.g. ``BASE``).
+        """
         self.parser = LineParser()
-        self.optab = OpcodeTable()
+        self.optab = optab or OpcodeTable()
+        self.zero_size = zero_size
         self.directive_handlers = {
             "WORD": WordDirectiveHandler(),
             "RESW": ReswDirectiveHandler(),
@@ -140,7 +145,9 @@ class PassOne:
                 continue
 
             if self.optab.is_mnemonic(mnemonic):
-                line.size = 3
+                line.size = self.optab.size(mnemonic)
+            elif mnemonic.upper() in self.zero_size:
+                line.size = 0
             elif mnemonic.upper() in self.directive_handlers:
                 try:
                     line.size = self.directive_handlers[mnemonic.upper()].handle(operand)

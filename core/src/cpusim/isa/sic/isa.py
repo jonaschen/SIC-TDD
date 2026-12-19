@@ -12,6 +12,23 @@ from .instruction import Instruction
 from .opcodes import BY_OPCODE, INSTRUCTIONS
 from .registers import Registers
 
+
+class _QuietMemory:
+    """Read-only view of memory that reports nothing to the trace (for previews)."""
+
+    def __init__(self, memory: Memory):
+        self._memory = memory
+
+    def read_byte(self, address: int) -> int:
+        return self._memory.peek(address, 1)[0]
+
+    def read_bytes(self, address: int, length: int) -> bytes:
+        return self._memory.peek(address, length)
+
+    def read_word(self, address: int) -> int:
+        return int.from_bytes(self._memory.peek(address, 3), "big")
+
+
 # Interrupt work area: old SW/PC are saved at 0x00/0x03, new SW/PC loaded from 0x06/0x09.
 SAVED_SW, SAVED_PC, NEW_SW, NEW_PC = 0x00, 0x03, 0x06, 0x09
 
@@ -20,6 +37,8 @@ class SIC(ISA):
     id = "sic"
     name = "SIC"
     MEMORY_SIZE = 32768
+    HANDLERS = semantics.HANDLERS
+    INSTRUCTIONS = INSTRUCTIONS
 
     def __init__(self):
         # pc -> (raw bytes, decoded instruction). Validated against memory on every
@@ -90,7 +109,7 @@ class SIC(ISA):
                 semantics.PRIVILEGED_INSTRUCTION, f"{inst.mnemonic} in user mode"
             )
 
-        handler = semantics.HANDLERS.get(inst.mnemonic) if inst.mnemonic else None
+        handler = self.HANDLERS.get(inst.mnemonic) if inst.mnemonic else None
         if handler is None:
             raise IllegalInstruction(f"Opcode {inst.fields['opcode']:02X} is not implemented.")
         handler(state, inst)
@@ -138,8 +157,34 @@ class SIC(ISA):
                     "opcode": s.opcode,
                     "format": s.format,
                     "class": s.op_class.value,
-                    "implemented": s.mnemonic in semantics.HANDLERS,
+                    "implemented": s.mnemonic in self.HANDLERS,
                 }
-                for s in INSTRUCTIONS
+                for s in self.INSTRUCTIONS
             ],
         }
+
+    # --- Toolchain ---
+
+    def assemble(self, source: str):
+        from .assembler import assemble
+
+        return assemble(source)
+
+    def loader(self, state: MachineState):
+        from .loader import Loader
+
+        return Loader(state)
+
+    def explain(self, state: MachineState, pc: int) -> dict[str, Any] | None:
+        """How the instruction at ``pc`` would find its operand (no side effects)."""
+        try:
+            inst = self._decode_quiet(state, pc)
+        except (IndexError, ValueError):
+            return None
+        return semantics.explain(state, inst, self.disassemble(inst))
+
+    def _decode_quiet(self, state: MachineState, pc: int) -> DecodedInst:
+        cached = self._decode_cache.get(pc)
+        if cached is not None and state.memory.peek(pc, len(cached[0])) == cached[0]:
+            return cached[1]
+        return self._decode(_QuietMemory(state.memory), pc)
