@@ -1,10 +1,14 @@
 import { type ReactNode, useEffect, useMemo } from "react";
 import { AssemblerPanel } from "./components/AssemblerPanel";
+import { AssemblyProcessView } from "./components/AssemblyProcessView";
 import { ConsolePanel } from "./components/ConsolePanel";
 import { CourseHome } from "./components/CourseHome";
+import { DatapathView } from "./components/DatapathView";
 import { Editor } from "./components/Editor";
 import { LessonPane } from "./components/LessonPane";
+import { LoaderView } from "./components/LoaderView";
 import { MemoryView } from "./components/MemoryView";
+import { PanelSwitch } from "./components/PanelSwitch";
 import { Registers } from "./components/Registers";
 import { StatusBar } from "./components/StatusBar";
 import { Toolbar } from "./components/Toolbar";
@@ -14,13 +18,17 @@ import type { PanelId } from "./lessons/types";
 import { addressToLine } from "./sim/lines";
 import { useStore } from "./store";
 
-const ALL_PANELS: PanelId[] = ["registers", "console", "memory", "assembler"];
+const DEFAULT_PANELS: PanelId[] = ["registers", "console", "memory", "assembler"];
+const PANEL_ORDER: PanelId[] = ["datapath", "registers", "console", "process", "loader", "memory", "assembler"];
 
 const PANELS: Record<PanelId, () => ReactNode> = {
   registers: () => <Registers key="registers" />,
   console: () => <ConsolePanel key="console" />,
   memory: () => <MemoryView key="memory" />,
   assembler: () => <AssemblerPanel key="assembler" />,
+  datapath: () => <DatapathView key="datapath" />,
+  process: () => <AssemblyProcessView key="process" />,
+  loader: () => <LoaderView key="loader" />,
 };
 
 export function App() {
@@ -52,7 +60,11 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const lineOf = useMemo(() => (s.assembly?.ok ? addressToLine(s.assembly.listing) : new Map<number, number>()), [s.assembly]);
+  const offset = s.load?.offset ?? 0;
+  const lineOf = useMemo(
+    () => (s.assembly?.ok ? addressToLine(s.assembly.listing, offset) : new Map<number, number>()),
+    [s.assembly, offset],
+  );
   const pcLine = s.view && !s.dirty ? lineOf.get(s.view.pc) ?? null : null;
 
   const onEdit = (source: string) => {
@@ -60,7 +72,7 @@ export function App() {
     if (inLesson) course.saveExerciseCode(source);
   };
 
-  const panels = inLesson ? lesson.panels ?? ALL_PANELS : ALL_PANELS;
+  const panels = inLesson ? lesson.panels ?? DEFAULT_PANELS : DEFAULT_PANELS;
 
   return (
     <div className="app">
@@ -93,7 +105,7 @@ export function App() {
             <Editor source={s.source} onChange={onEdit} breakpoints={s.breakpointLines}
               onToggleBreakpoint={s.toggleBreakpoint} pcLine={pcLine} assembly={s.assembly} />
           </div>
-          <div className="col-panels">{ALL_PANELS.filter((p) => panels.includes(p)).map((p) => PANELS[p]())}</div>
+          <div className="col-panels">{PANEL_ORDER.filter((p) => panels.includes(p)).map((p) => PANELS[p]())}</div>
         </main>
       ) : (
         <main className="workspace">
@@ -107,8 +119,15 @@ export function App() {
             <ConsolePanel />
           </div>
           <div className="col-memory">
-            <MemoryView />
-            <AssemblerPanel />
+            <PanelSwitch id="top" options={[
+              { key: "memory", label: t("panel.memory"), render: PANELS.memory },
+              { key: "datapath", label: t("panel.datapath"), render: PANELS.datapath },
+            ]} />
+            <PanelSwitch id="bottom" options={[
+              { key: "assembler", label: t("panel.assembler"), render: PANELS.assembler },
+              { key: "process", label: t("panel.process"), render: PANELS.process },
+              { key: "loader", label: t("panel.loader"), render: PANELS.loader },
+            ]} />
           </div>
         </main>
       )}

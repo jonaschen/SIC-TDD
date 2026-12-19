@@ -92,7 +92,11 @@ function Predict({ step }: { step: Extract<Step, { type: "predict" }> }) {
   const { step: state, submitPrediction, preparing } = useCourse();
   const [input, setInput] = useState("");
   const verdict = state.verdict;
-  const hint = step.answer.cc ? t("predict.ccHint") : step.answer.format === "hex" ? t("predict.hexHint") : t("predict.decHint");
+  const a = step.answer;
+  const hint = a.cc ? t("predict.ccHint")
+    : a.object_code_line !== undefined ? t("predict.textHint")
+    : a.format === "hex" || (a.format === undefined && (a.symbol_address !== undefined || a.program_length)) ? t("predict.hexHint")
+    : t("predict.decHint");
 
   return (
     <div className="step-extra">

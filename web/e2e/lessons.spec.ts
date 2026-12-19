@@ -24,6 +24,8 @@ test("predict and quiz steps in lesson U1-02", async ({ page }) => {
   await page.getByTestId("step").click();
   await expect(page.getByTestId("note")).toContainText("ADD");
 
+  await page.getByTestId("next").click(); // -> datapath reading
+  await expect(page.getByTestId("datapath")).toBeVisible();
   await page.getByTestId("next").click(); // -> predict PC
   await expect(page.getByTestId("step-predict")).toBeVisible();
   await expect(page.getByTestId("reg-PC")).toContainText("002003"); // ran to the ADD line
@@ -73,4 +75,14 @@ test("exercise check reports failures and then passes", async ({ page }) => {
   await expect(page.locator(".cm-content")).toContainText("ADD     GAMMA");
   await page.getByTestId("mode-sandbox").click();
   await expect(page.locator(".cm-content")).toContainText("COPY");
+});
+
+test("U3 asks for object code without running the program", async ({ page }) => {
+  await home(page);
+  await page.getByTestId("lesson-u3-02-pass2").click();
+  await page.getByTestId("next").click(); // -> predict object code of LDA ALPHA
+  await expect(page.getByTestId("process")).toBeVisible();
+  await page.getByTestId("predict-input").fill("00 10 0c");
+  await page.getByTestId("predict-submit").click();
+  await expect(page.getByTestId("predict-verdict")).toContainText("答對了");
 });

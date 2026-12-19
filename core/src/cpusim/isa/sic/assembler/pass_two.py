@@ -1,9 +1,14 @@
 """
 Pass Two of the SIC assembler: object code, listing and the object program
-(H / T / E records, in the column format read by ``cpusim.isa.sic.Loader``).
+(H / T / M / E records, in the column format read by ``cpusim.isa.sic.Loader``).
+
+A program that starts at address 0 is treated as relocatable: every instruction
+whose operand is an address gets an M record, so the loader can move it.
 """
 
 from __future__ import annotations
+
+from dataclasses import dataclass, field
 
 from .optab import OpcodeTable
 from .pass_one import AssemblyError, PassOneResult, SourceLine
@@ -43,7 +48,9 @@ class TextRecordWriter:
         self._start: int | None = None
         self._data = bytearray()
 
-    def add(self, address: int, data: bytes) -> None:
+    def add(self, address: int, data: bytes) -> list[tuple[int, int]]:
+        """Add bytes; returns ``(record index, byte count)`` for each record they went into."""
+        pieces: list[tuple[int, int]] = []
         for offset in range(len(data)):
             if self._start is None or len(self._data) == MAX_TEXT_BYTES or (
                 self._start + len(self._data) != address + offset
@@ -51,12 +58,18 @@ class TextRecordWriter:
                 self.flush()
                 self._start = address + offset
             self._data.append(data[offset])
+            index = len(self.records)  # the record being built
+            if pieces and pieces[-1][0] == index:
+                pieces[-1] = (index, pieces[-1][1] + 1)
+            else:
+                pieces.append((index, 1))
+        return pieces
 
-    def add_unit(self, address: int, data: bytes) -> None:
+    def add_unit(self, address: int, data: bytes) -> list[tuple[int, int]]:
         """Add bytes that should not be split across records if they fit in one."""
         if self._data and len(self._data) + len(data) > MAX_TEXT_BYTES >= len(data):
             self.flush()
-        self.add(address, data)
+        return self.add(address, data)
 
     def flush(self) -> None:
         if self._data:
@@ -65,32 +78,64 @@ class TextRecordWriter:
         self._data = bytearray()
 
 
+@dataclass
+class PassTwoStep:
+    """What Pass Two did with one source line (for the assembler animation)."""
+
+    line: int
+    code: str  # object code in hex
+    pieces: list[tuple[int, int]] = field(default_factory=list)  # (T record, bytes)
+    modification: str | None = None  # M record added for this line
+    flush: bool = False  # RESW / RESB ended the current T record
+    error: str | None = None
+
+
+@dataclass
+class PassTwoResult:
+    code: dict[int, bytes]
+    object_program: str
+    steps: list[PassTwoStep]
+    relocatable: bool
+
+
 class PassTwo:
     def __init__(self):
         self.optab = OpcodeTable()
 
     def run(
         self, symtab: SymbolTable, pass_one: PassOneResult, errors: list[AssemblyError]
-    ) -> tuple[dict[int, bytes], str]:
+    ) -> PassTwoResult:
         """
-        Returns the object bytes of every statement (by line number) and the
-        object program text. Errors are appended to ``errors``.
+        Encodes every statement and builds the object program. Errors are
+        appended to ``errors``.
         """
         code: dict[int, bytes] = {}
+        steps: list[PassTwoStep] = []
+        modifications: list[str] = []
         writer = TextRecordWriter()
+        relocatable = pass_one.start_address == 0
 
         for line in pass_one.lines:
             mnemonic = (line.mnemonic or "").upper()
+            step = PassTwoStep(line.lineno, "")
+            steps.append(step)
             try:
                 data = self._encode(line, mnemonic, symtab)
             except AssemblyError as e:
                 errors.append(e)
+                step.error = e.message
                 continue
             if data:
                 code[line.lineno] = data
-                writer.add_unit(line.address, data)
+                step.code = data.hex().upper()
+                step.pieces = writer.add_unit(line.address, data)
+                if relocatable and self._has_address(mnemonic):
+                    # The address field: the low 16 bits (4 half-bytes) after the opcode.
+                    step.modification = f"M{line.address + 1:06X}04"
+                    modifications.append(step.modification)
             elif mnemonic in ("RESW", "RESB"):
                 writer.flush()
+                step.flush = True
 
         writer.flush()
         if pass_one.end_operand and not symtab.has_symbol(pass_one.end_operand):
@@ -103,7 +148,11 @@ class PassTwo:
         name = pass_one.program_name[:6]
         header = f"H{name:<6}{pass_one.start_address:06X}{pass_one.program_length:06X}"
         end = f"E{pass_one.execution_start_address:06X}"
-        return code, "\n".join([header, *writer.records, end])
+        program = "\n".join([header, *writer.records, *modifications, end])
+        return PassTwoResult(code, program, steps, relocatable)
+
+    def _has_address(self, mnemonic: str) -> bool:
+        return self.optab.is_mnemonic(mnemonic) and mnemonic not in NO_OPERAND
 
     def _encode(self, line: SourceLine, mnemonic: str, symtab: SymbolTable) -> bytes:
         operand = line.operand

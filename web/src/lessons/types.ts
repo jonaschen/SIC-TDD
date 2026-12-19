@@ -1,14 +1,24 @@
 // Shape of public/lessons.json, produced by scripts/lessons.mjs.
 import type { Lang } from "../i18n";
+import type { Datapath } from "../viz/datapath";
 
 export type Localized = Partial<Record<Lang, string>>;
 
 export interface PredictAnswer {
+  // Answered after running to `stopAtLine` and executing one instruction:
   register?: string;
-  symbol?: string;
+  symbol?: string; // the memory word at a label
   cc?: boolean;
+  // Answered from the assembler's output, without running:
+  symbol_address?: string;
+  object_code_line?: number;
+  program_length?: boolean;
   format?: "dec" | "hex";
 }
+
+/** True if the answer comes from the assembly rather than from executing. */
+export const isAssemblyAnswer = (a: PredictAnswer) =>
+  a.symbol_address !== undefined || a.object_code_line !== undefined || !!a.program_length;
 
 export interface CheckSpec {
   static: Record<string, unknown>[];
@@ -16,13 +26,13 @@ export interface CheckSpec {
 }
 
 export type Step =
-  | { type: "read"; text: Localized }
+  | { type: "read"; text: Localized; program?: string }
   | { type: "watch"; text: Localized; program: string; notes: { line: number; text: Localized }[] }
-  | { type: "predict"; text: Localized; program: string; stopAtLine: number; answer: PredictAnswer; explain?: Localized }
-  | { type: "quiz"; text: Localized; choices: Localized[]; answer: number; explain?: Localized }
+  | { type: "predict"; text: Localized; program: string; stopAtLine?: number; answer: PredictAnswer; explain?: Localized }
+  | { type: "quiz"; text: Localized; choices: Localized[]; answer: number; explain?: Localized; program?: string }
   | { type: "exercise"; text: Localized; starter: string; spec: CheckSpec; hints: Localized[] };
 
-export type PanelId = "registers" | "memory" | "console" | "assembler";
+export type PanelId = "registers" | "memory" | "console" | "assembler" | "datapath" | "process" | "loader";
 
 export interface Lesson {
   id: string;
@@ -41,6 +51,7 @@ export interface Unit {
 
 export interface Bundle {
   units: Unit[];
+  datapaths: Record<string, Datapath>;
 }
 
 export interface CheckResult {

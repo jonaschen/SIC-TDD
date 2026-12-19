@@ -39,6 +39,43 @@ export interface ListingLine {
   object_code: string;
   source: string;
   symbol_added: boolean;
+  size: number;
+}
+
+/** Pass-by-pass record of the assembler (for the assembler animation). */
+export interface AssemblyProcess {
+  pass1: { line: number; locctr: number | null; size: number; symbol: string | null }[];
+  pass2: {
+    line: number;
+    code: string;
+    pieces: [number, number][]; // [T record index, bytes]
+    modification: string | null;
+    flush: boolean;
+    error: string | null;
+  }[];
+  records: string[]; // the final object program
+}
+
+export interface LoadStep {
+  record: number;
+  text: string;
+  kind: "H" | "T" | "M" | "E";
+  address: number | null;
+  length: number;
+  before: string;
+  after: string;
+  name: string;
+  pc: number | null;
+}
+
+export interface LoadResult {
+  name: string;
+  start: number;
+  load_address: number;
+  offset: number;
+  length: number;
+  entry: number | null;
+  steps: LoadStep[];
 }
 
 export interface AssemblyResult {
@@ -51,6 +88,8 @@ export interface AssemblyResult {
   start: number;
   length: number;
   entry: number;
+  relocatable: boolean;
+  process?: AssemblyProcess;
 }
 
 export interface RegisterInfo {

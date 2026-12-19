@@ -32,12 +32,27 @@ describe("predict answers", () => {
   });
 });
 
+describe("answers about the assembly", () => {
+  const actual = {
+    registers: {}, readWord: () => null, cc: "",
+    symbols: { BUFFER: 0x1036 }, objectCode: { 5: "00900F" }, programLength: 0x107a,
+  };
+  it("judges symbol addresses, object code and program length", () => {
+    expect(judge({ symbol_address: "buffer" }, "1036", actual)).toEqual({ valid: true, correct: true, expected: "1036" });
+    expect(judge({ object_code_line: 5 }, "00 90 0f", actual).correct).toBe(true);
+    expect(judge({ object_code_line: 5 }, "00100F", actual)).toEqual({ valid: true, correct: false, expected: "00900F" });
+    expect(judge({ object_code_line: 5 }, "xyz", actual).valid).toBe(false);
+    expect(judge({ program_length: true }, "107A", actual).correct).toBe(true);
+  });
+});
+
 describe("progress", () => {
   const bundle: Bundle = {
     units: [{ id: "u", title: {}, summary: {}, lessons: [
       { id: "a", title: {}, summary: {}, panels: null, steps: [{ type: "read", text: {} }, { type: "read", text: {} }] },
       { id: "b", title: {}, summary: {}, panels: null, steps: [{ type: "read", text: {} }] },
     ] }],
+    datapaths: {},
   };
 
   it("tracks completed steps and saved code immutably", () => {

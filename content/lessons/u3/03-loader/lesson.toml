@@ -1,0 +1,58 @@
+id = "u3-03-loader"
+order = 3
+title = { "zh-TW" = "載入器與重定位", en = "Loaders and relocation" }
+summary = { "zh-TW" = "把目的程式放進記憶體；搬到別的位址時，M 紀錄告訴載入器要改哪裡。", en = "Putting an object program into memory, and how M records let it move." }
+panels = ["loader", "memory", "assembler"]
+
+[[steps]]
+type = "read"
+section = "intro"
+program = "absolute.asm"
+
+[[steps]]
+type = "read"
+section = "problem"
+program = "reloc.asm"
+
+[[steps]]
+type = "quiz"
+section = "quiz-lda"
+program = "reloc.asm"
+choices = [
+  { "zh-TW" = "00000C（不變）", en = "00000C (unchanged)" },
+  { "zh-TW" = "00300C", en = "00300C" },
+  { "zh-TW" = "30000C", en = "30000C" },
+  { "zh-TW" = "003000", en = "003000" },
+]
+answer = 1
+explain = "quiz-lda-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-no-m"
+program = "reloc.asm"
+choices = [
+  { "zh-TW" = "LDA FIVE", en = "LDA FIVE" },
+  { "zh-TW" = "J *", en = "J *" },
+  { "zh-TW" = "RSUB", en = "RSUB" },
+  { "zh-TW" = "STA RESULT", en = "STA RESULT" },
+]
+answer = 2
+explain = "quiz-no-m-explain"
+
+[[steps]]
+type = "exercise"
+section = "task"
+starter = "starter.asm"
+solution = "solution.asm"
+hints = ["hint-1", "hint-2"]
+static = [{ type = "relocatable" }]
+
+[[steps.runs]]
+load_address = 0x3000
+checks = [{ type = "halts" }, { type = "memory_word", symbol = "TOTAL", equals = 30 }]
+
+[[steps.runs]]
+load_address = 0x5000
+setup = [{ symbol = "A", word = 100 }, { symbol = "B", word = 23 }]
+checks = [{ type = "halts" }, { type = "memory_word", symbol = "TOTAL", equals = 123 }]

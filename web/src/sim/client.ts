@@ -1,6 +1,6 @@
 // Promise-based client for the simulator worker.
 import type { CheckReport, CheckSpec } from "../lessons/types";
-import type { AssemblyResult, Hello, View } from "./types";
+import type { AssemblyResult, Hello, LoadResult, View } from "./types";
 
 type ApiResponse = { ok: true; result: unknown } | { ok: false; error: { type: string; message: string } };
 
@@ -45,7 +45,12 @@ export class SimClient {
     });
   }
 
-  assemble = (source: string) => this.call<{ assembly: AssemblyResult; view: View }>("assemble", { source });
+  assemble = (source: string, loadAddress: number | null = null) =>
+    this.call<{ assembly: AssemblyResult; load: LoadResult | null; view: View }>("assemble", {
+      source,
+      load_address: loadAddress,
+    });
+  load = (loadAddress: number | null) => this.call<{ load: LoadResult; view: View }>("load", { load_address: loadAddress });
   reset = () => this.call<View>("reset");
   step = (n = 1) => this.call<View>("step", { n });
   run = (maxSteps: number, fast: boolean) => this.call<View>("run", { max_steps: maxSteps, fast });

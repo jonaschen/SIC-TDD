@@ -33,7 +33,7 @@ describe("memory image", () => {
 
 describe("listing line maps", () => {
   const line = (lineno: number, address: number, mnemonic: string, object_code: string): ListingLine => ({
-    lineno, address, mnemonic, object_code, label: null, operand: null, source: "", symbol_added: false,
+    lineno, address, mnemonic, object_code, label: null, operand: null, source: "", symbol_added: false, size: object_code.length / 2,
   });
   const listing = [
     line(1, 0x1000, "START", ""),
@@ -46,6 +46,11 @@ describe("listing line maps", () => {
     expect([...addressToLine(listing)]).toEqual([[0x1000, 2], [0x1003, 3]]);
     expect(lineToAddress(listing).get(3)).toBe(0x1003);
     expect(lineToAddress(listing).has(4)).toBe(false);
+  });
+
+  it("applies the loader's relocation offset", () => {
+    expect(addressToLine(listing, 0x1000).get(0x2003)).toBe(3);
+    expect(lineToAddress(listing, 0x1000).get(2)).toBe(0x2000);
   });
 });
 

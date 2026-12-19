@@ -2,9 +2,11 @@
 Grading of lesson exercises.
 
 A spec has *static* checks (on the assembled program) and *runs*: each run
-starts a fresh standard machine (see ``cpusim.webmachine``), applies its
-``setup`` (memory writes by symbol), feeds ``input`` to the input device,
-runs up to ``max_steps`` instructions and evaluates its ``checks``.
+starts a fresh standard machine (see ``cpusim.webmachine``), loads the program
+(relocated to ``load_address`` if given; symbols then refer to the relocated
+addresses), applies its ``setup`` (memory writes by symbol), feeds ``input``
+to the input device, runs up to ``max_steps`` instructions and evaluates its
+``checks``.
 
 Every result is ``{"code", "ok", "params", "check"}`` (plus ``"run"``, the
 index of its run, for run checks); the UI turns ``code``
@@ -17,7 +19,6 @@ from collections.abc import Callable
 from typing import Any
 
 from .. import webmachine
-from ..isa import IllegalInstruction
 from ..session import Session
 
 Check = dict[str, Any]
@@ -39,9 +40,8 @@ def grade(source: str, spec: dict[str, Any], isa: str = "sic") -> dict[str, Any]
         }
 
     results: list[Result] = []
-    mnemonics = {(line.mnemonic or "").upper() for line in assembly.listing}
     for check in spec.get("static", []):
-        results.append(_static(check, mnemonics))
+        results.append(_static(check, assembly))
 
     for index, run in enumerate(spec.get("runs", [])):
         for result in _run(isa, assembly, run):
@@ -51,20 +51,33 @@ def grade(source: str, spec: dict[str, Any], isa: str = "sic") -> dict[str, Any]
     return {"passed": all(r["ok"] for r in results), "results": results, "errors": []}
 
 
-def _static(check: Check, mnemonics: set[str]) -> Result:
+def _static(check: Check, assembly) -> Result:
     kind = check["type"]
-    mnemonic = check["mnemonic"].upper()
-    if kind == "uses_mnemonic":
-        return _result(check, mnemonic in mnemonics, mnemonic=mnemonic)
-    if kind == "not_uses_mnemonic":
-        return _result(check, mnemonic not in mnemonics, mnemonic=mnemonic)
+    if kind in ("uses_mnemonic", "not_uses_mnemonic"):
+        mnemonic = check["mnemonic"].upper()
+        used = mnemonic in {(line.mnemonic or "").upper() for line in assembly.listing}
+        return _result(check, used == (kind == "uses_mnemonic"), mnemonic=mnemonic)
+    if kind == "symbol":  # a label must be at a given address
+        symbol = check["symbol"].upper()
+        actual = assembly.symbols.get(symbol)
+        return _result(check, actual == check["equals"], symbol=symbol,
+                       expected=f"{check['equals']:04X}",
+                       actual="—" if actual is None else f"{actual:04X}")
+    if kind == "program_length":
+        return _result(check, assembly.length == check["equals"],
+                       expected=f"{check['equals']:X}", actual=f"{assembly.length:X}")
+    if kind == "relocatable":
+        return _result(check, assembly.relocatable)
     raise ValueError(f"Unknown static check: {kind}")
 
 
 def _run(isa: str, assembly, run: dict[str, Any]) -> list[Result]:
     session = Session(isa=isa)
-    webmachine.prepare(session, assembly.object_code, run.get("input", ""))
-    symbols = assembly.symbols
+    load = webmachine.prepare(
+        session, assembly.object_code, run.get("input", ""), run.get("load_address")
+    )
+    offset = load.offset if load else 0
+    symbols = {name: address + offset for name, address in assembly.symbols.items()}
     for item in run.get("setup", []):
         address = _address(symbols, item)
         if "word" in item:
@@ -79,7 +92,7 @@ def _run(isa: str, assembly, run: dict[str, Any]) -> list[Result]:
     try:
         outcome = session.run(max_steps=max_steps, fast=True)
         halted = outcome.reason == "halted"
-    except IllegalInstruction as e:
+    except webmachine.FAULTS as e:
         halted, illegal = False, str(e)
 
     context = _Context(session, symbols, halted, illegal, max_steps)

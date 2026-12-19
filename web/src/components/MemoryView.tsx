@@ -9,19 +9,29 @@ const PAGE = ROW * ROWS;
 
 export function MemoryView() {
   const t = useT();
-  const { memory, view, written, assembly } = useStore();
+  const { memory, view, written, assembly, load, memoryFocus } = useStore();
+  const offset = load?.offset ?? 0;
   const [base, setBase] = useState(0x1000);
   const [follow, setFollow] = useState(true);
   const [input, setInput] = useState("1000");
   const pc = view?.pc ?? -1;
   const size = memory.length;
 
+  // A focus range (e.g. the record the loader animation is showing) wins over following the PC.
   useEffect(() => {
+    if (!memoryFocus) return;
+    const { start, length } = memoryFocus;
+    if (start < base || start + length > base + PAGE) setBase(Math.max(0, Math.floor(start / ROW) * ROW - ROW));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memoryFocus]);
+
+  useEffect(() => {
+    if (memoryFocus) return;
     if (follow && pc >= 0 && (pc < base || pc >= base + PAGE)) setBase(Math.floor(pc / PAGE) * PAGE);
-  }, [follow, pc, base]);
+  }, [follow, pc, base, memoryFocus]);
 
   const symbolAt = new Map<number, string>();
-  for (const [name, address] of Object.entries(assembly?.symbols ?? {})) symbolAt.set(address, name);
+  for (const [name, address] of Object.entries(assembly?.symbols ?? {})) symbolAt.set(address + offset, name);
 
   const go = (address: number) => {
     setFollow(false);
@@ -40,6 +50,9 @@ export function MemoryView() {
         address >= pc && address < pc + 3 ? "pc" : "",
         written.has(address) ? "written" : "",
         symbolAt.has(address) ? "sym" : "",
+        memoryFocus && address >= memoryFocus.start && address < memoryFocus.start + memoryFocus.length
+          ? `focus ${memoryFocus.tone}`
+          : "",
       ].join(" ");
       const title = `${hex(address, 4)}${symbolAt.has(address) ? ` ${symbolAt.get(address)}` : ""} = ${byte}`;
       cells.push(<span key={i} className={`byte ${classes}`} title={title}>{hex(byte, 2)}</span>);

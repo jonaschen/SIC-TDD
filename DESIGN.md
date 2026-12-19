@@ -108,7 +108,11 @@ or limit), `undo(n)`, `reset()`, `snapshot()`, `read_memory()`, `drain_events()`
 
 `Api.handle(request_json) -> response_json` is what the browser calls through Pyodide.
 Methods: `hello`, `assemble`, `reset`, `step`, `run`, `undo`, `view`, `set_breakpoints`,
-`set_input`, `examples`, `example`, `check` (grade an exercise, §8). State-changing methods return a *view* (registers,
+`set_input`, `examples`, `example`, `check` (grade an exercise, §8), `load` (reload the
+program at another address). `assemble` also returns the assembler's pass-by-pass
+`process` and the loader's per-record `load` steps, which drive the assembler and loader
+animations. Faults (illegal instruction, running off the end of memory:
+`webmachine.FAULTS`) stop a run with `reason: "error"`. State-changing methods return a *view* (registers,
 counters, recent events, device output, changed memory blocks); the full memory image is
 only sent after a reset or load. Illegal instructions are reported as `reason: "error"`
 together with the state. The web machine attaches an input device (`F1`) and an output
@@ -127,6 +131,24 @@ at symbols, device input, fast mode with a step limit) and evaluates its checks.
 are `{code, ok, params, check, run}` so that every message is localized in the UI rather
 than in Python. Grading happens in the same core that runs the program, so what the
 learner sees when running is exactly what is graded.
+
+### Assembler and loader
+
+The assembler records what each pass did per line (`AssemblyResult.process()`): LOCCTR,
+size and inserted symbol for Pass 1; object code and the `(T record, bytes)` pieces for
+Pass 2. A program that starts at address 0 is relocatable: Pass 2 writes an M record for
+the 16-bit address field of every instruction with an operand. The loader applies H / T /
+M / E records, relocating by `load_address − start`; an M record of *n* half-bytes changes
+the low 4*n* bits of ⌈*n*/2⌉ bytes, which covers SIC (04) and SIC/XE format 4 (05).
+
+### Datapath diagrams
+
+`content/datapaths/<isa>-<microarch>.json` describes components (box, ALU, adder, memory
+with positions and an optional value such as `reg:PC`), wires (polylines with an optional
+value label) and bindings `{when, highlight}`. The UI derives *step facts* from the events of
+the last instruction (mnemonic, taken jump, indexed, target address, memory read / write,
+register writes, device I/O) and lights every binding whose condition holds. A new
+microarchitecture only needs a new JSON file.
 
 ## 9. Testing
 

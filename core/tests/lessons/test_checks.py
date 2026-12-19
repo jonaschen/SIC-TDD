@@ -135,3 +135,27 @@ def test_results_record_their_run():
             "runs": [{"checks": [{"type": "halts"}]}, {"checks": [{"type": "halts"}]}]}
     runs = [r.get("run") for r in grade(SUM, spec)["results"]]
     assert runs == [None, 0, 1]
+
+
+RELOC = "R START 0\nF LDA A\n ADD B\n STA T\n J *\nA WORD 2\nB WORD 3\nT RESW 1\n END F\n"
+
+
+def test_static_assembly_checks():
+    spec = {"static": [
+        {"type": "symbol", "symbol": "T", "equals": 0x12},
+        {"type": "program_length", "equals": 0x15},
+        {"type": "relocatable"},
+    ]}
+    report = grade(RELOC, spec)
+    assert report["passed"], report
+    report = grade(RELOC.replace("START 0", "START 100"), spec)
+    assert [r["ok"] for r in report["results"]] == [False, True, False]
+    assert report["results"][0]["params"] == {"symbol": "T", "expected": "0012", "actual": "0112"}
+
+
+def test_runs_can_relocate_the_program():
+    spec = {"runs": [{"load_address": 0x3000, "checks": [
+        {"type": "halts"}, {"type": "memory_word", "symbol": "T", "equals": 5}]}]}
+    assert grade(RELOC, spec)["passed"]
+    # An absolute program moved without M records reads the wrong addresses.
+    assert not grade(RELOC.replace("START 0", "START 1000"), spec)["passed"]

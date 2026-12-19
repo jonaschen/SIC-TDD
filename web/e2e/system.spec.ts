@@ -1,0 +1,54 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function sandbox(page: Page, source?: string) {
+  await page.addInitScript((src) => {
+    localStorage.setItem("cpusim.mode", "sandbox");
+    if (src) localStorage.setItem("cpusim.source", src);
+  }, source);
+  await page.goto("/");
+  await expect(page.getByTestId("banner")).toBeHidden({ timeout: 45_000 });
+}
+
+const RELOC = "RELOC START 0\nFIRST LDA FIVE\n STA RES\n J *\nFIVE WORD 5\nRES RESW 1\n END FIRST\n";
+
+test("the datapath lights up the paths of the last instruction", async ({ page }) => {
+  await sandbox(page);
+  await page.getByTestId("switch-datapath").click();
+  await expect(page.getByTestId("datapath")).toBeVisible();
+  await expect(page.locator('[data-wire="pc_mem"]')).not.toHaveClass(/lit/);
+  await page.getByTestId("step").click(); // STL RETADR: no jump
+  await expect(page.locator('[data-wire="pc_mem"]')).toHaveClass(/lit/);
+  await expect(page.locator('[data-wire="inc_pc"]')).toHaveClass(/lit/);
+  await page.getByTestId("step").click(); // JSUB RDREC: jump and link
+  await expect(page.locator('[data-wire="ta_pc"]')).toHaveClass(/lit/);
+  await expect(page.locator('[data-wire="pc_l"]')).toHaveClass(/lit/);
+  await expect(page.locator('[data-wire="inc_pc"]')).not.toHaveClass(/lit/);
+});
+
+test("the assembler replay shows LOCCTR, SYMTAB and T records", async ({ page }) => {
+  await sandbox(page);
+  await page.getByTestId("switch-process").click();
+  await expect(page.getByTestId("process-banner")).toContainText("Pass 1");
+  await page.getByTestId("process-next").click(); // FIRST STL RETADR (comments are not listed)
+  await expect(page.getByTestId("locctr")).toContainText("1000 → 1003");
+  await expect(page.getByTestId("process-symtab")).toContainText("FIRST");
+  await page.getByTestId("process-pass2").click(); // COPY START
+  await page.getByTestId("process-next").click(); // FIRST STL RETADR
+  await expect(page.getByTestId("process-banner")).toContainText("Pass 2");
+  await expect(page.getByTestId("process-records")).toContainText("HCOPY  00100000107A");
+  await expect(page.getByTestId("process-records")).toContainText("T00100003141033");
+});
+
+test("the loader relocates a program and it still runs", async ({ page }) => {
+  await sandbox(page, RELOC);
+  await page.getByTestId("switch-loader").click();
+  await page.getByTestId("load-address").fill("3000");
+  await page.getByRole("button", { name: "載入", exact: true }).click();
+  await expect(page.getByTestId("reg-PC")).toContainText("003000");
+  await page.getByTestId("loader-next").click();
+  await page.getByTestId("loader-next").click(); // first M record
+  await expect(page.getByTestId("loader-explain")).toContainText("0009 → 3009"); // LDA FIVE, FIVE at 0009
+  await page.getByTestId("run").click();
+  await expect(page.getByTestId("status")).toContainText("程式已停止");
+  await expect(page.getByTestId("reg-PC")).toContainText("003006"); // the relocated J *
+});

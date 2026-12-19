@@ -29,21 +29,31 @@ section = "intro"            # 對應 Markdown 的 {#intro}
 
 | type | 欄位 |
 |---|---|
-| `read` | `section` |
+| `read` | `section`、`program`（選用：讓右側面板顯示這個程式） |
 | `watch` | `section`、`notes = [{ line = 3, section = "…" }]`（PC 停在該行時顯示） |
 | `predict` | `section`、`stop_at_line`（先執行到這一行）、`answer`、`explain` |
-| `quiz` | `section`、`choices = [{ "zh-TW" = "…", en = "…" }, …]`、`answer`（從 0 起算）、`explain` |
+| `quiz` | `section`、`choices = [{ "zh-TW" = "…", en = "…" }, …]`、`answer`（從 0 起算）、`explain`、`program`（選用） |
 | `exercise` | `section`、`starter`、`solution`、`hints = ["…"]`、`static`、`[[steps.runs]]` |
 
-`predict` 的 `answer`：`{ register = "PC", format = "hex" }`、`{ symbol = "COPY", format = "dec" }`
-（記憶體字組）或 `{ cc = true }`（條件碼）。學生送出答案後，程式會執行**一條**指令再比對。
+`predict` 的 `answer`：
+
+- 執行類：`{ register = "PC", format = "hex" }`、`{ symbol = "COPY", format = "dec" }`（記憶體字組）、
+  `{ cc = true }`（條件碼）。需要 `stop_at_line`；學生送出答案後，程式會執行**一條**指令再比對。
+- 組譯類（不執行、不需要 `stop_at_line`）：`{ symbol_address = "BUFFER" }`、
+  `{ object_code_line = 4 }`、`{ program_length = true }`（預設十六進位）。
+
+`panels` 可用：`registers`、`memory`、`console`、`assembler`、`datapath`（資料路徑圖）、
+`process`（組譯過程播放）、`loader`（載入器）。
 
 ### 練習的自動檢查
 
 ```toml
 static = [{ type = "uses_mnemonic", mnemonic = "TIX" }]     # 或 not_uses_mnemonic
+# 組譯結果：{ type = "symbol", symbol = "NAME", equals = 0x1042 }、
+#          { type = "program_length", equals = 0x4D }、{ type = "relocatable" }
 
 [[steps.runs]]                       # 每個 run 是一次全新的執行
+load_address = 0x3000               # 選用：重定位後再執行（符號位址會跟著移動）
 setup = [{ symbol = "N", word = 100 }]   # 也可用 offset、byte、text
 input = "hello\\0"                   # 輸入裝置 F1 的內容（\0 = 位元組 00）
 max_steps = 10000
@@ -55,6 +65,13 @@ checks = [
 ```
 
 **一定要用不同的 setup 多測幾次**，避免學生把答案寫死。
+
+## 資料路徑圖
+
+`content/datapaths/<isa>-<microarch>.json`（例如 `sic-functional.json`）描述元件、連線，
+以及「哪種指令點亮哪些線」的 `bindings`。條件可用 `retired`、`taken`、`indexed`、
+`mem_read`、`mem_write`、`device`、`mnemonic`、`not_mnemonic`、`reg_write`。
+建置時會檢查每個 binding 引用的 id 都存在。
 
 ## Markdown
 

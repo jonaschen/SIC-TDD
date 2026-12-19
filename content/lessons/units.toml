@@ -9,3 +9,8 @@ summary = { "zh-TW" = "記憶體、暫存器，以及 CPU 如何一條一條執�
 id = "u2"
 title = { "zh-TW" = "U2 SIC 組合語言", en = "U2 SIC assembly language" }
 summary = { "zh-TW" = "算術、比較與跳躍、迴圈、陣列、字元、副程式與 I/O。", en = "Arithmetic, branches, loops, arrays, characters, subroutines and I/O." }
+
+[[units]]
+id = "u3"
+title = { "zh-TW" = "U3 系統軟體：組譯器與載入器", en = "U3 System software: assembler and loader" }
+summary = { "zh-TW" = "兩遍組譯、目的碼與 H/T/M/E 紀錄、載入與重定位。", en = "Two-pass assembly, object code and H/T/M/E records, loading and relocation." }
