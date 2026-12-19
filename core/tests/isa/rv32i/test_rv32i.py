@@ -11,7 +11,7 @@ from cpusim.session import Session
 def word_of(source: str) -> int:
     result = assemble(source)
     assert result.ok, result.errors
-    return int.from_bytes(bytes.fromhex(result.listing[-1].object_code)[:4], "little")
+    return int(result.listing[-1].object_code.split()[0], 16)
 
 
 @pytest.mark.parametrize(

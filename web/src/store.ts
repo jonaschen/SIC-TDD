@@ -5,7 +5,7 @@ import { SimClient } from "./sim/client";
 import type { Radix } from "./sim/format";
 import { lineToAddress } from "./sim/lines";
 import { applyMemory, changedRegisters, writtenAddresses } from "./sim/memory";
-import type { AssemblyResult, Hello, LoadResult, View } from "./sim/types";
+import type { AssemblyResult, Hello, LoadResult, View, Measurement } from "./sim/types";
 
 const STORAGE_KEY = "cpusim.source";
 const ISA_KEY = "cpusim.isa";
@@ -63,6 +63,7 @@ interface State {
   /** Run until the PC reaches the instruction on `line` (no-op if already there). */
   runToLine(line: number): Promise<void>;
   check(source: string, spec: CheckSpec): Promise<CheckReport | null>;
+  compare(programs: { isa: string; source: string; input?: string }[]): Promise<Measurement[] | null>;
   loadExample(name: string): Promise<void>;
   assemble(): Promise<void>;
   /** Reload the program at another address (null = as assembled). */
@@ -226,6 +227,17 @@ export const useStore = create<State>((set, get) => {
         fail(error);
       } finally {
         await syncBreakpoints();
+      }
+    },
+
+    async compare(programs) {
+      await get().init();
+      if (!client) return null;
+      try {
+        return await client.compare(programs);
+      } catch (error) {
+        fail(error);
+        return null;
       }
     },
 

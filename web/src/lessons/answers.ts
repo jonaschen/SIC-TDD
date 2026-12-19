@@ -52,12 +52,12 @@ export function judge(answer: PredictAnswer, input: string, actual: Actual): Ver
     return { valid: cc !== null, correct: cc === actual.cc, expected: actual.cc };
   }
   if (answer.object_code_line !== undefined) {
-    const expected = actual.objectCode?.[answer.object_code_line] ?? "";
+    const expected = normaliseHex(actual.objectCode?.[answer.object_code_line] ?? "");
     const guess = normaliseHex(input);
     return { valid: /^[0-9A-F]+$/.test(guess), correct: guess === expected, expected };
   }
   if (answer.symbol_address !== undefined || answer.program_length) {
-    const value = answer.program_length ? actual.programLength : actual.symbols?.[answer.symbol_address!.toUpperCase()];
+    const value = answer.program_length ? actual.programLength : (actual.symbols?.[answer.symbol_address!] ?? actual.symbols?.[answer.symbol_address!.toUpperCase()]);
     const format = answer.format ?? "hex";
     const guess = parseNumber(input, format);
     const expected = formatExpected(value ?? 0, format);

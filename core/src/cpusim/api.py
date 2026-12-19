@@ -68,6 +68,7 @@ class Api:
         return {
             "hello": self.hello,
             "set_isa": self.set_isa,
+            "compare": self.compare,
             "assemble": self.assemble,
             "load": self.load,
             "reset": self.reset,
@@ -186,6 +187,12 @@ class Api:
 
     def _examples(self):
         return importlib.import_module(f"cpusim.isa.{self.session.isa_id}.examples")
+
+    def compare(self, programs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Run each ``{isa, source, input}`` in a fresh machine and measure it (U5)."""
+        from .compare import measure
+
+        return [measure(p["isa"], p["source"], p.get("input", "")) for p in programs]
 
     def check(self, source: str, spec: dict[str, Any]) -> dict[str, Any]:
         """Grade a lesson exercise in fresh machines; the user's session is untouched."""

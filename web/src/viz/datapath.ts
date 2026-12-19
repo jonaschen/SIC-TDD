@@ -34,6 +34,7 @@ export interface Condition {
   mnemonic?: string[];
   not_mnemonic?: string[];
   reg_write?: string;
+  writes_reg?: boolean; // any general register (RISC-V rd)
   // SIC/XE addressing, read from the disassembly
   pc_relative?: boolean;
   base_relative?: boolean;
@@ -96,7 +97,11 @@ export function stepFacts(events: SimEvent[]): StepFacts | null {
   let read: number | null = null;
   let write: number | null = null;
   let device = false;
+  let fetching = true;
   for (const e of own) {
+    // The reads at the PC before anything else are the instruction fetch, not an operand.
+    if (fetching && e.kind === "mem_read" && e.addr === pc) continue;
+    fetching = false;
     if (e.kind === "reg_write" && e.reg === "PC") nextPc = e.new as number;
     else if (e.kind === "reg_write") regWrites[e.reg as string] = e.new as number;
     else if (e.kind === "mem_read") [ta, read] = [e.addr as number, bytesValue(e.data)];
@@ -134,6 +139,7 @@ export function matches(when: Condition, facts: StepFacts): boolean {
   if (when.mnemonic && !when.mnemonic.includes(facts.mnemonic)) return false;
   if (when.not_mnemonic && when.not_mnemonic.includes(facts.mnemonic)) return false;
   if (when.reg_write !== undefined && !(when.reg_write in facts.regWrites)) return false;
+  if (when.writes_reg !== undefined && when.writes_reg !== Object.keys(facts.regWrites).length > 0) return false;
   if (when.pc_relative !== undefined && when.pc_relative !== facts.pcRelative) return false;
   if (when.base_relative !== undefined && when.base_relative !== facts.baseRelative) return false;
   if (when.immediate !== undefined && when.immediate !== facts.immediate) return false;
@@ -167,6 +173,8 @@ export function wireValue(label: string | undefined, facts: StepFacts | null): n
       return facts.write;
     case "result":
       return facts.regWrites.A ?? null;
+    case "rd":
+      return Object.values(facts.regWrites)[0] ?? null;
     default:
       return null;
   }

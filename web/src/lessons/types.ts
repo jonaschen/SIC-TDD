@@ -30,7 +30,16 @@ export type Step =
   | { type: "watch"; text: Localized; program: string; notes: { line: number; text: Localized }[] }
   | { type: "predict"; text: Localized; program: string; stopAtLine?: number; answer: PredictAnswer; explain?: Localized }
   | { type: "quiz"; text: Localized; choices: Localized[]; answer: number; explain?: Localized; program?: string }
-  | { type: "exercise"; text: Localized; starter: string; spec: CheckSpec; hints: Localized[] };
+  | { type: "exercise"; text: Localized; starter: string; spec: CheckSpec; hints: Localized[] }
+  | { type: "compare"; text: Localized; programs: CompareProgram[] };
+
+/** One side of a side-by-side comparison. */
+export interface CompareProgram {
+  isa: string;
+  label?: Localized;
+  source: string;
+  input?: string;
+}
 
 export type PanelId = "registers" | "memory" | "console" | "assembler" | "datapath" | "process" | "loader" | "ea";
 

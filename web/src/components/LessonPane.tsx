@@ -3,6 +3,7 @@ import type { MessageKey } from "../i18n";
 import { findLesson, useCourse } from "../lessons/store";
 import { type CheckResult, pick, type Step } from "../lessons/types";
 import { useStore } from "../store";
+import { CompareView } from "./CompareView";
 import { useT } from "./useT";
 
 function Html({ html, className = "prose" }: { html: string; className?: string }) {
@@ -66,6 +67,8 @@ function StepBody({ step, pcLine }: { step: Step; pcLine: number | null }) {
       return <Quiz step={step} />;
     case "exercise":
       return <Exercise step={step} />;
+    case "compare":
+      return <CompareView programs={step.programs} />;
   }
 }
 

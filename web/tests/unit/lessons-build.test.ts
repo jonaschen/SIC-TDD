@@ -14,9 +14,10 @@ describe("lesson bundle", () => {
 
   it("compiles the course without leaking solutions", () => {
     const bundle = compileLessons(root);
-    expect(bundle.units.map((u: { id: string }) => u.id)).toEqual(["u1", "u2", "u3", "u4"]);
+    expect(bundle.units.map((u: { id: string }) => u.id)).toEqual(["u1", "u2", "u3", "u4", "u5"]);
     expect(Object.keys(bundle.datapaths)).toContain("sic-functional");
     expect(Object.keys(bundle.datapaths)).toContain("sicxe-functional");
+    expect(Object.keys(bundle.datapaths)).toContain("rv32i-functional");
     const lessons = bundle.units.flatMap((u: { lessons: unknown[] }) => u.lessons);
     expect(lessons.length).toBeGreaterThanOrEqual(10);
     const json = JSON.stringify(bundle);

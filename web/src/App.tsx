@@ -105,7 +105,7 @@ export function App() {
           <LessonPane pcLine={pcLine} />
           <div className="col-editor">
             <Editor source={s.source} onChange={onEdit} breakpoints={s.breakpointLines}
-              onToggleBreakpoint={s.toggleBreakpoint} pcLine={pcLine} assembly={s.assembly} />
+              onToggleBreakpoint={s.toggleBreakpoint} pcLine={pcLine} assembly={s.assembly} isa={s.isa} />
           </div>
           <div className="col-panels">{PANEL_ORDER.filter((p) => panels.includes(p)).map((p) => PANELS[p]())}</div>
         </main>
@@ -113,7 +113,7 @@ export function App() {
         <main className="workspace">
           <div className="col-editor">
             <Editor source={s.source} onChange={onEdit} breakpoints={s.breakpointLines}
-              onToggleBreakpoint={s.toggleBreakpoint} pcLine={pcLine} assembly={s.assembly} />
+              onToggleBreakpoint={s.toggleBreakpoint} pcLine={pcLine} assembly={s.assembly} isa={s.isa} />
             <p className="hint">{t("editor.breakpointHint")} · F10 / Shift+F10 / F5 / Ctrl+Enter</p>
           </div>
           <div className="col-state">

@@ -3,7 +3,8 @@ import { useT } from "./useT";
 
 const SPEEDS = [1, 2, 5, 10, 30, 0]; // steps per second; 0 = max
 
-const ISA_NAMES: Record<string, string> = { sic: "SIC", sicxe: "SIC/XE" };
+const ISA_NAMES: Record<string, string> = { sic: "SIC", sicxe: "SIC/XE", rv32i: "RISC-V RV32I" };
+const ISA_ORDER = ["sic", "sicxe", "rv32i"];
 
 /** `sandbox`: also offer the ISA and example program choosers (lessons decide those themselves). */
 export function Toolbar({ sandbox = true }: { sandbox?: boolean }) {
@@ -50,7 +51,7 @@ export function Toolbar({ sandbox = true }: { sandbox?: boolean }) {
       {sandbox && <label className="speed">
         {t("toolbar.isa")}
         <select value={s.isa} onChange={(e) => s.setIsa(e.target.value, true)} disabled={!ready || busy} data-testid="isa">
-          {(s.hello?.isas ?? ["sic"]).map((id) => <option key={id} value={id}>{ISA_NAMES[id] ?? id}</option>)}
+          {[...(s.hello?.isas ?? ["sic"])].sort((a, b) => ISA_ORDER.indexOf(a) - ISA_ORDER.indexOf(b)).map((id) => <option key={id} value={id}>{ISA_NAMES[id] ?? id}</option>)}
         </select>
       </label>}
       {sandbox && <label className="speed">

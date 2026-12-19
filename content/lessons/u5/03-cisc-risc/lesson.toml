@@ -1,0 +1,59 @@
+id = "u5-03-cisc-risc"
+order = 3
+isa = "rv32i"
+title = { "zh-TW" = "CISC vs RISC：同一個工作，三台機器", en = "CISC vs RISC: one job, three machines" }
+summary = { "zh-TW" = "陣列加總在 SIC、SIC/XE、RISC-V 上各要付出什麼代價？", en = "What does summing an array cost on SIC, SIC/XE and RISC-V?" }
+program = "sum-rv.asm"
+panels = ["registers", "datapath", "ea"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "compare"
+section = "compare"
+programs = [
+  { isa = "sic", file = "sum-sic.asm", label = { "zh-TW" = "SIC", en = "SIC" } },
+  { isa = "sicxe", file = "sum-xe.asm", label = { "zh-TW" = "SIC/XE", en = "SIC/XE" } },
+  { isa = "rv32i", file = "sum-rv.asm", label = { "zh-TW" = "RISC-V", en = "RISC-V" } },
+]
+
+[[steps]]
+type = "quiz"
+section = "quiz-reads"
+choices = [
+  { "zh-TW" = "RISC-V 的指令比較快", en = "RISC-V instructions are faster" },
+  { "zh-TW" = "總和和索引一直放在暫存器裡，只有讀陣列元素時才存取記憶體", en = "The sum and the index stay in registers; memory is read only for the array elements" },
+  { "zh-TW" = "RISC-V 的記憶體比較大", en = "RISC-V has more memory" },
+  { "zh-TW" = "RISC-V 的程式比較短", en = "The RISC-V program is shorter" },
+]
+answer = 1
+explain = "quiz-reads-explain"
+
+[[steps]]
+type = "read"
+section = "why"
+
+[[steps]]
+type = "watch"
+section = "watch"
+notes = [{ line = 9, section = "note-lw" }, { line = 13, section = "note-bnez" }]
+
+[[steps]]
+type = "exercise"
+section = "task"
+starter = "starter.asm"
+solution = "solution.asm"
+hints = ["hint-1", "hint-2"]
+
+[[steps.runs]]
+checks = [{ type = "halts" }, { type = "memory_word", symbol = "big", equals = 58 }]
+
+[[steps.runs]]
+setup = [{ symbol = "table", offset = 20, word = 99 }]
+checks = [{ type = "memory_word", symbol = "big", equals = 99 }]
+
+[[steps.runs]]
+setup = [{ symbol = "n", word = 1 }]
+checks = [{ type = "memory_word", symbol = "big", equals = 31 }]

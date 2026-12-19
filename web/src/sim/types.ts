@@ -104,12 +104,31 @@ export interface Explain {
   mode?: "simple" | "immediate" | "indirect";
   base?: "direct" | "pc" | "base";
   sic?: boolean; // SIC-compatible format (n = i = 0)
+  rv_format?: "R" | "I" | "S" | "B" | "U" | "J"; // RISC-V instruction format
   terms?: { name: string; value: number }[];
   ta?: number;
   indirect_address?: number;
   operand_address?: number;
   value?: number;
   out_of_range?: boolean;
+}
+
+/** cpusim.compare.measure: what running one program cost. */
+export interface Measurement {
+  isa: string;
+  ok: boolean;
+  errors?: { line: number; message: string }[];
+  instructions?: number;
+  static_instructions?: number;
+  code_bytes?: number;
+  fetch_bytes?: number;
+  data_reads?: number;
+  data_writes?: number;
+  data_bytes?: number;
+  mnemonics?: Record<string, number>;
+  output?: string;
+  finished?: boolean;
+  error?: string | null;
 }
 
 export interface RegisterInfo {

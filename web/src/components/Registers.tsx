@@ -12,11 +12,14 @@ const SHOWN: Record<string, string[]> = {
 export function Registers() {
   const t = useT();
   const { view, hello, radix, setRadix, changedRegs } = useStore();
-  const shown = SHOWN[hello?.describe.isa.id ?? "sic"] ?? SHOWN.sic;
+  const isaId = hello?.describe.isa.id ?? "sic";
+  // ISAs not listed (RISC-V) show every register, in two columns.
+  const shown = SHOWN[isaId] ?? hello?.describe.isa.registers.map((r) => r.name) ?? [];
+  const many = shown.length > 12;
   const specs = shown.map((name) => hello?.describe.isa.registers.find((r) => r.name === name)).filter((r) => !!r);
 
   return (
-    <section className="panel registers" data-testid="registers">
+    <section className={`panel registers${many ? " many" : ""}`} data-testid="registers">
       <header>
         <h2>{t("panel.registers")}</h2>
         <div className="seg">
@@ -39,7 +42,7 @@ export function Registers() {
           })}
         </tbody>
       </table>
-      {view && (
+      {view && view.registers.SW !== undefined && (
         <div className="flags">
           <span>{t("registers.cc")}: <b className="mono" data-testid="cc">{conditionCode(view.registers.SW)}</b></span>
           <span>{t("registers.mode")}: <b>{view.registers.SW & 0x40 ? t("registers.user") : t("registers.supervisor")}</b></span>

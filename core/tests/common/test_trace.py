@@ -24,12 +24,19 @@ def test_events_are_only_recorded_inside_a_step(state_and_trace):
     ]
 
 
-def test_writes_that_change_nothing_are_not_recorded(state_and_trace):
+def test_register_writes_that_change_nothing_are_not_recorded(state_and_trace):
     state, trace = state_and_trace
     with trace.step():
         state.registers.A = 0
-        state.memory.write_word(0x100, 0)
     assert trace.drain() == []
+
+
+def test_memory_writes_are_recorded_even_without_a_change(state_and_trace):
+    # A store is a memory access whatever the old value was (datapaths, access counts).
+    state, trace = state_and_trace
+    with trace.step():
+        state.memory.write_word(0x100, 0)
+    assert [e.to_dict()["kind"] for e in trace.drain()] == ["mem_write"]
 
 
 def test_undo_reverts_register_and_memory_writes_in_reverse_order(state_and_trace):

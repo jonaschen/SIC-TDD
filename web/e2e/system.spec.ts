@@ -70,3 +70,17 @@ test("SIC/XE: switch ISA, run Beck's XE COPY and see the effective address", asy
   await expect(page.getByTestId("banner")).toBeHidden({ timeout: 45_000 });
   await expect(page.getByTestId("isa")).toHaveValue("sicxe");
 });
+
+test("RISC-V: run the sum example and see a load's address", async ({ page }) => {
+  await sandbox(page);
+  await page.getByTestId("isa").selectOption("rv32i");
+  await page.getByTestId("examples").selectOption("sum");
+  await expect(page.locator(".cm-content")).toContainText("blt");
+  await page.getByTestId("switch-ea").click();
+  await page.getByTestId("step").click();
+  await page.getByTestId("step").click(); // la = auipc + addi -> next is lw t1, 0(t0)
+  await expect(page.getByTestId("ea-ta")).toContainText("2000");
+  await page.getByTestId("run").click();
+  await expect(page.getByTestId("output")).toHaveText("55");
+  await expect(page.getByTestId("reg-a0")).toContainText("00000037");
+});

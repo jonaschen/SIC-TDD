@@ -1,6 +1,6 @@
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { setDiagnostics } from "@codemirror/lint";
-import { RangeSet, StateEffect, StateField } from "@codemirror/state";
+import { Compartment, RangeSet, StateEffect, StateField } from "@codemirror/state";
 import {
   Decoration,
   type DecorationSet,
@@ -12,10 +12,13 @@ import {
   lineNumbers,
 } from "@codemirror/view";
 import { useEffect, useRef } from "react";
+import { riscvLanguage } from "../editor/riscvLanguage";
 import { sicHighlight, sicLanguage } from "../editor/sicLanguage";
 import type { AssemblyResult } from "../sim/types";
 
 const setBreakpoints = StateEffect.define<number[]>();
+const languageSlot = new Compartment();
+const languageFor = (isa: string) => (isa === "rv32i" ? riscvLanguage : sicLanguage);
 const setPcLine = StateEffect.define<number | null>();
 
 class BreakpointMarker extends GutterMarker {
@@ -67,9 +70,10 @@ interface Props {
   onToggleBreakpoint(line: number): void;
   pcLine: number | null;
   assembly: AssemblyResult | null;
+  isa?: string;
 }
 
-export function Editor({ source, onChange, breakpoints, onToggleBreakpoint, pcLine, assembly }: Props) {
+export function Editor({ source, onChange, breakpoints, onToggleBreakpoint, pcLine, assembly, isa = "sic" }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const callbacks = useRef({ onChange, onToggleBreakpoint });
@@ -98,7 +102,7 @@ export function Editor({ source, onChange, breakpoints, onToggleBreakpoint, pcLi
         keymap.of([...defaultKeymap, ...historyKeymap]),
         highlightActiveLine(),
         pcLineField,
-        sicLanguage,
+        languageSlot.of(languageFor(isa)),
         sicHighlight,
         EditorView.updateListener.of((update) => {
           if (update.docChanged) callbacks.current.onChange(update.state.doc.toString());
@@ -109,6 +113,10 @@ export function Editor({ source, onChange, breakpoints, onToggleBreakpoint, pcLi
     return () => editor.destroy();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    view.current?.dispatch({ effects: languageSlot.reconfigure(languageFor(isa)) });
+  }, [isa]);
 
   // External source changes (e.g. loading an example).
   useEffect(() => {

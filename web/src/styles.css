@@ -300,3 +300,18 @@ p.feedback { margin: 0; }
 .bitfield.addr { background: color-mix(in srgb, var(--c-number) 10%, transparent); }
 .ea-explain { margin: 0; padding-left: 18px; }
 .ea-formula .term-name { color: var(--muted); font-size: 11px; }
+.registers.many tbody { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
+.registers.many tr { display: flex; align-items: baseline; }
+.registers.many th { width: 44px; padding: 2px 4px; font-size: 13px; }
+.registers.many td { flex: 1; padding: 2px 4px; font-size: 13px; }
+
+/* ---------- Side-by-side comparison ---------- */
+.compare-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; }
+.compare-table th { text-align: left; font-weight: 600; padding: 4px 6px; }
+.compare-table thead th { border-bottom: 1px solid var(--border); }
+.compare-table td { position: relative; padding: 4px 6px; min-width: 90px; }
+.compare-table td .bar { position: absolute; left: 0; top: 3px; bottom: 3px; background: var(--accent-soft); border-radius: 3px; }
+.compare-table td span { position: relative; }
+.compare-sources { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.compare-sources button.on { background: var(--accent-soft); }
+.compare-code { max-height: 260px; overflow: auto; font-size: 12px; background: var(--bg); padding: 8px; border-radius: 6px; }

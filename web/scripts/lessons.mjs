@@ -47,6 +47,9 @@ function compileLesson(dir) {
     if (step.type === "predict") Object.assign(out, { stopAtLine: step.stop_at_line, answer: step.answer });
     if (step.type === "quiz") Object.assign(out, { choices: step.choices, answer: step.answer });
     if (step.explain) out.explain = text(step.explain);
+    if (step.type === "compare") {
+      out.programs = step.programs.map((p) => ({ isa: p.isa, label: p.label, source: read(p.file), input: p.input ?? "" }));
+    }
     if (step.type === "exercise") {
       Object.assign(out, {
         starter: read(step.starter),

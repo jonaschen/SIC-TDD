@@ -34,6 +34,7 @@ section = "intro"            # 對應 Markdown 的 {#intro}
 | `predict` | `section`、`stop_at_line`（先執行到這一行）、`answer`、`explain` |
 | `quiz` | `section`、`choices = [{ "zh-TW" = "…", en = "…" }, …]`、`answer`（從 0 起算）、`explain`、`program`（選用） |
 | `exercise` | `section`、`starter`、`solution`、`hints = ["…"]`、`static`、`[[steps.runs]]` |
+| `compare` | `section`、`programs = [{ isa = "sic", file = "a.asm", label = {…}, input = "…" }, …]`（在全新的機器上執行並量測，並排顯示） |
 
 `predict` 的 `answer`：
 
@@ -43,7 +44,10 @@ section = "intro"            # 對應 Markdown 的 {#intro}
   `{ object_code_line = 4 }`、`{ program_length = true }`（預設十六進位）。
 
 `panels` 可用：`registers`、`memory`、`console`、`assembler`、`datapath`（資料路徑圖）、
-`process`（組譯過程播放）、`loader`（載入器）。
+`process`（組譯過程播放）、`loader`（載入器）、`ea`（有效位址／指令欄位）。
+
+課程可以用 `isa = "sicxe"` 或 `isa = "rv32i"` 指定指令集（預設 `sic`）。RISC-V 的符號區分大小寫，
+檢查與預測中的 `symbol` 要和程式中的標籤一致。
 
 ### 練習的自動檢查
 
@@ -70,7 +74,8 @@ checks = [
 
 `content/datapaths/<isa>-<microarch>.json`（例如 `sic-functional.json`）描述元件、連線，
 以及「哪種指令點亮哪些線」的 `bindings`。條件可用 `retired`、`taken`、`indexed`、
-`mem_read`、`mem_write`、`device`、`mnemonic`、`not_mnemonic`、`reg_write`。
+`mem_read`、`mem_write`、`device`、`mnemonic`、`not_mnemonic`、`reg_write`、`writes_reg`（任何暫存器），
+以及 SIC/XE 的 `pc_relative`、`base_relative`、`immediate`、`indirect`。
 建置時會檢查每個 binding 引用的 id 都存在。
 
 ## Markdown

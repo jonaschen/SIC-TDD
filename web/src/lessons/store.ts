@@ -61,7 +61,8 @@ export function findLesson(bundle: Bundle | null, id: string | null): Lesson | n
 
 /** The program a step shows in the editor, if it has its own. */
 function ownProgram(step: Step | undefined): string | undefined {
-  if (!step || step.type === "exercise") return undefined; // exercises use saved code or the starter
+  // Exercises use saved code or the starter; comparisons show their programs in the pane.
+  if (!step || step.type === "exercise" || step.type === "compare") return undefined;
   return step.program;
 }
 

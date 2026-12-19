@@ -1,0 +1,62 @@
+id = "u5-01-loadstore"
+order = 1
+isa = "rv32i"
+title = { "zh-TW" = "RISC-V 初見：暫存器與 load/store", en = "Meet RISC-V: registers and load/store" }
+summary = { "zh-TW" = "32 個暫存器、三運算元指令，只有 load 和 store 會碰記憶體。", en = "32 registers, three-operand instructions, and only loads and stores touch memory." }
+program = "first.asm"
+panels = ["registers", "ea", "memory"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "watch"
+section = "watch"
+notes = [
+  { line = 6, section = "note-lw" },
+  { line = 8, section = "note-add" },
+  { line = 9, section = "note-sw" },
+  { line = 10, section = "note-zero" },
+]
+
+[[steps]]
+type = "predict"
+section = "predict-add"
+stop_at_line = 8
+answer = { register = "a2", format = "dec" }
+explain = "predict-add-explain"
+
+[[steps]]
+type = "predict"
+section = "predict-zero"
+stop_at_line = 10
+answer = { register = "zero", format = "dec" }
+explain = "predict-zero-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-memory"
+choices = [
+  { "zh-TW" = "每一條都會", en = "All of them" },
+  { "zh-TW" = "只有 lw 和 sw", en = "Only lw and sw" },
+  { "zh-TW" = "lw、sw 和 add", en = "lw, sw and add" },
+  { "zh-TW" = "都不會，資料都在暫存器", en = "None; all data is in registers" },
+]
+answer = 1
+explain = "quiz-memory-explain"
+
+[[steps]]
+type = "exercise"
+section = "task"
+starter = "starter.asm"
+solution = "solution.asm"
+hints = ["hint-1", "hint-2"]
+static = [{ type = "uses_mnemonic", mnemonic = "LW" }, { type = "uses_mnemonic", mnemonic = "SW" }]
+
+[[steps.runs]]
+checks = [{ type = "halts" }, { type = "memory_word", symbol = "total", equals = 42 }]
+
+[[steps.runs]]
+setup = [{ symbol = "alpha", word = 100 }, { symbol = "beta", word = 20 }, { symbol = "gamma", word = 3 }]
+checks = [{ type = "memory_word", symbol = "total", equals = 123 }]

@@ -58,7 +58,7 @@ def _static(check: Check, assembly) -> Result:
         used = mnemonic in {(line.mnemonic or "").upper() for line in assembly.listing}
         return _result(check, used == (kind == "uses_mnemonic"), mnemonic=mnemonic)
     if kind == "symbol":  # a label must be at a given address
-        symbol = check["symbol"].upper()
+        symbol = _symbol_name(assembly.symbols, check["symbol"]) or check["symbol"]
         actual = assembly.symbols.get(symbol)
         return _result(check, actual == check["equals"], symbol=symbol,
                        expected=f"{check['equals']:04X}",
@@ -170,10 +170,18 @@ def _signed_like(value: int, reference: int) -> int:
 
 
 def _address(symbols: dict[str, int], item: dict[str, Any]) -> int:
-    symbol = item["symbol"].upper()
-    if symbol not in symbols:
+    symbol = _symbol_name(symbols, item["symbol"])
+    if symbol is None:
         raise ValueError(f"Lesson refers to unknown symbol {item['symbol']!r}")
     return symbols[symbol] + item.get("offset", 0)
+
+
+def _symbol_name(symbols: dict[str, int], name: str) -> str | None:
+    """SIC symbols are upper case; RISC-V labels are case-sensitive."""
+    for candidate in (name, name.upper()):
+        if candidate in symbols:
+            return candidate
+    return None
 
 
 def _result(check: Check, ok: bool, **params: Any) -> Result:

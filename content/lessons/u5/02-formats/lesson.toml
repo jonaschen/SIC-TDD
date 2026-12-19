@@ -1,0 +1,62 @@
+id = "u5-02-formats"
+order = 2
+isa = "rv32i"
+title = { "zh-TW" = "指令格式：R、I、S、B、U、J", en = "Instruction formats: R, I, S, B, U, J" }
+summary = { "zh-TW" = "固定 32 位元、欄位位置固定，以及 32 位元常數怎麼放進 32 位元的指令。", en = "Fixed 32-bit instructions with fixed field positions, and how 32-bit constants fit in 32-bit instructions." }
+program = "formats.asm"
+panels = ["ea", "assembler", "registers"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "watch"
+section = "watch"
+notes = [
+  { line = 2, section = "note-r" },
+  { line = 5, section = "note-s" },
+  { line = 6, section = "note-b" },
+  { line = 8, section = "note-li" },
+]
+
+[[steps]]
+type = "predict"
+section = "predict-add"
+answer = { object_code_line = 2 }
+explain = "predict-add-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-scatter"
+choices = [
+  { "zh-TW" = "為了加密指令", en = "To encrypt instructions" },
+  { "zh-TW" = "讓 rs1、rs2、rd 在每種格式都在同樣的位置，解碼時可以馬上讀暫存器", en = "So rs1, rs2 and rd sit in the same place in every format and registers can be read while decoding" },
+  { "zh-TW" = "因為立即值比較不重要", en = "Because immediates matter less" },
+  { "zh-TW" = "歷史遺留，沒有特別原因", en = "Historical accident" },
+]
+answer = 1
+explain = "quiz-scatter-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-li"
+choices = [
+  { "zh-TW" = "lui t2, 0x0 然後 addi t2, t2, 0x800", en = "lui t2, 0x0 then addi t2, t2, 0x800" },
+  { "zh-TW" = "lui t2, 0x1 然後 addi t2, t2, -2048", en = "lui t2, 0x1 then addi t2, t2, -2048" },
+  { "zh-TW" = "一條 addi 就夠了", en = "A single addi is enough" },
+  { "zh-TW" = "做不到", en = "It cannot be done" },
+]
+answer = 1
+explain = "quiz-li-explain"
+
+[[steps]]
+type = "exercise"
+section = "task"
+starter = "starter.asm"
+solution = "solution.asm"
+hints = ["hint-1", "hint-2"]
+static = [{ type = "not_uses_mnemonic", mnemonic = "LI" }, { type = "uses_mnemonic", mnemonic = "LUI" }]
+
+[[steps.runs]]
+checks = [{ type = "halts" }, { type = "register", register = "t0", equals = 0xDEADBEEF }]

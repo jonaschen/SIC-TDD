@@ -11,7 +11,7 @@ The phases, scope and exit criteria are defined in
 | P3 | Lesson engine + units U1–U2 (first version for students) | ✅ Done |
 | P4 | System-software visualization (assembler, loader) + simple datapath diagram | ✅ Done |
 | P5 | SIC/XE: formats 1–4, `nixbpe` addressing, effective-address visualizer | ✅ Done |
-| P6 | RISC-V RV32I + side-by-side comparison mode | ⏳ |
+| P6 | RISC-V RV32I + side-by-side comparison mode | ✅ Done |
 | P7 | Multi-cycle and 5-stage pipeline, hazards, forwarding, branch predictors | ⏳ |
 | P8 | Cache hierarchy and visualization | ⏳ |
 | P9 | Superscalar / out-of-order (Tomasulo + ROB), speculation (advanced) | ⏳ |
@@ -72,7 +72,7 @@ The phases, scope and exit criteria are defined in
 - Lesson engine: `predict` questions about the assembly (`symbol_address`, `object_code_line`, `program_length`), programs on `read` / `quiz` steps, checks `symbol`, `program_length`, `relocatable`, runs at a `load_address`
 - Unit U3 (3 lessons: Pass 1, Pass 2 and the object program, loader and relocation); U1-02 now introduces the datapath
 
-## P5 — delivered so far
+## P5 — delivered
 
 - `sicxe` ISA (`cpusim.isa.sicxe`): formats 1–4, n i x b p e decoding, simple / immediate / indirect / SIC-compatible addressing, PC- and base-relative TA, 1 MB memory, registers B S T F, register-to-register instructions, SHIFTL/R, TIXR, 48-bit floating point (LDF/STF/ADDF/SUBF/MULF/DIVF/COMPF/FIX/FLOAT/NORM); SIO/HIO/TIO/SSK/STI are not simulated
 - SIC semantics generalized: one set of handlers serves both ISAs (operand / store address helpers read the decoded addressing fields)
@@ -84,14 +84,25 @@ The phases, scope and exit criteria are defined in
 - Web: ISA selector (sandbox program kept per ISA), XE syntax highlighting, XE registers; lessons can set `isa`
 - Unit U4 (4 lessons: formats and registers, addressing modes, PC / base relative and format 4, EQU and literals)
 
-## Next session (P5 polish, then P6)
+- P5 polish: `sicxe-functional` datapath, 5-digit addresses, EQU / ORG / expressions / literals + LTORG (Beck Fig. 2.9 assembles to Fig. 2.10 byte for byte), lesson U4-04
 
-- ✅ `sicxe-functional` datapath, 5-digit addresses, EQU / ORG / expressions / literals + LTORG (Beck Fig. 2.10 golden)
-- ✅ Lesson U4-04 (EQU, expressions, literals); comments after RSUB / LTORG no longer shown as operands
-- Program blocks (USE) and control sections (CSECT, EXTDEF/EXTREF) are not implemented yet
-- English text for lessons; review U4 wording with a student
-- Traced speed dropped to ~66k instr/s (generic addressing); optimise the SIC fast path if needed
-- Then P6: RISC-V RV32I + side-by-side comparison
+## P6 — delivered
+
+- `rv32i` ISA (`cpusim.isa.rv32i`) with the M extension: decoding of the R/I/S/B/U/J formats, semantics, 64 KB little-endian memory, ABI register names, `ecall` services in the RARS convention (print int / string / char, read char, exit) on the standard I/O devices, `ebreak` stops
+- Two-pass assembler: `.text` (from 0) / `.data` (from 0x2000), `.word .half .byte .ascii .asciz .space .align .equ`, `%hi` / `%lo`, pseudo-instructions (`li la mv not neg seqz snez j call tail jr ret beqz bnez bgt ble …`); the same `AssemblyResult` and H/T/E object program as the SIC assemblers, so the listing, the assembler animation, the loader and lesson checks work unchanged; listing shows instructions as 32-bit words
+- Monitor at 0xFFFC (`ra` points at it, `sp` = 0xFFF0): `ret` from `main` halts cleanly
+- `cpusim.compare.measure` and API `compare`: instructions, code size, fetch bytes and **data** memory reads / writes per program
+- Web: RISC-V in the ISA selector, RISC-V highlighting, 32 registers in two columns, effective-address panel with the format's bit layout, `rv32i-functional` single-cycle datapath (P&H style), lesson step type `compare` (side-by-side table with bars, sources, instruction mix)
+- Memory writes are now traced even when the value does not change (a store is an access); register writes still are not
+- Unit U5 (3 lessons: load/store and registers, the six formats and `lui`/`addi`, CISC vs RISC with SIC / SIC/XE / RISC-V side by side)
+- Not done: the official `riscv-tests` rv32ui suite is not vendored; instead spec encodings and per-instruction edge cases are tested (`tests/isa/rv32i`)
+
+## Next session (P7: pipelining)
+
+- Multi-cycle model and a 5-stage pipeline microarchitecture (IF ID EX MEM WB) using `DecodedInst.src_regs / dst_regs / op_class` for hazards: stalls, forwarding, flushes
+- Pipeline timing diagram (cycle × stage) and pipelined datapath with forwarding wires
+- Branch predictor plug-ins: static, 1-bit, 2-bit, BTB; unit U6 / U7
+- Leftovers: program blocks and control sections in the SIC/XE assembler; English lesson text; SIC traced speed (~66k instr/s)
 
 ## Known items carried forward
 

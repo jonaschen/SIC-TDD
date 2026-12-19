@@ -425,6 +425,14 @@ class Assembler:
         return enc.encode_j(0x6F, rd, offset)
 
 
+def _listing_code(st: Statement) -> str:
+    """Instructions as 32-bit words (as the spec writes them); data as bytes in memory order."""
+    if st.mnemonic and not st.mnemonic.startswith(".") and len(st.code) % 4 == 0:
+        words = [int.from_bytes(st.code[i:i + 4], "little") for i in range(0, len(st.code), 4)]
+        return " ".join(f"{w:08X}" for w in words)
+    return st.code.hex().upper()
+
+
 def assemble(source: str) -> AssemblyResult:
     asm = Assembler()
     statements = parse(source)
@@ -454,7 +462,7 @@ def assemble(source: str) -> AssemblyResult:
             lineno=st.lineno, address=st.address,
             label=st.labels[0] if st.labels else None,
             mnemonic=st.mnemonic, operand=", ".join(st.operands) or None,
-            object_code=st.code.hex().upper(), source=st.text,
+            object_code=_listing_code(st), source=st.text,
             symbol_added=bool(st.symbols_added), size=st.size,
         ))
     writer.flush()

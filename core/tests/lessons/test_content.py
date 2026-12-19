@@ -13,7 +13,7 @@ from cpusim.lessons.checks import grade
 from cpusim.lessons.content import load_units, referenced_sections
 
 ROOT = Path(__file__).resolve().parents[3] / "content" / "lessons"
-STEP_TYPES = {"read", "watch", "predict", "quiz", "exercise"}
+STEP_TYPES = {"read", "watch", "predict", "quiz", "exercise", "compare"}
 ASSEMBLY_ANSWERS = {"symbol_address", "object_code_line", "program_length"}
 
 UNITS = load_units(ROOT) if ROOT.exists() else []
@@ -29,7 +29,8 @@ def instruction_lines(source: str, isa: str = "sic") -> set[int]:
     assert result.ok, result.errors
     directives = {"START", "END", "WORD", "BYTE", "RESW", "RESB", "BASE", "NOBASE"}
     return {line.lineno for line in result.listing
-            if line.object_code and (line.mnemonic or "").upper() not in directives}
+            if line.object_code and (line.mnemonic or "").upper() not in directives
+            and not (line.mnemonic or "").startswith(".")}
 
 
 def test_there_are_lessons():
@@ -69,10 +70,17 @@ def test_lesson(lesson):
             else:  # answered from the assembly: the referenced thing must exist
                 result = assemble(lesson.program(program))
                 if "symbol_address" in answer:
-                    assert answer["symbol_address"].upper() in result.symbols, where
+                    name = answer["symbol_address"]
+                    assert name in result.symbols or name.upper() in result.symbols, where
                 if "object_code_line" in answer:
                     codes = {line.lineno: line.object_code for line in result.listing}
                     assert codes.get(answer["object_code_line"]), f"{where}: line has no object code"
+        if step["type"] == "compare":
+            from cpusim.compare import measure
+
+            for p in step["programs"]:
+                result = measure(p["isa"], lesson.program(p["file"]), p.get("input", ""))
+                assert result["ok"] and result["finished"] and not result["error"], (where, result)
         if step.get("program") and step["type"] in ("read", "quiz"):
             assert assemble(lesson.program(step["program"])).ok, f"{where}: program does not assemble"
         if step["type"] == "quiz":

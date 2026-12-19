@@ -61,9 +61,10 @@ class Memory:
         self._check(address, len(data))
         trace = self._trace
         if trace is not None and trace.active:
+            # Recorded even if the value does not change: the write still happened
+            # (datapath views and access counts depend on it).
             old = bytes(self._memory[address : address + len(data)])
-            if old != data:
-                trace.record(MemWrite(address, old, bytes(data)))
+            trace.record(MemWrite(address, old, bytes(data)))
         self._memory[address : address + len(data)] = data
 
     def peek(self, address: int, length: int) -> bytes:

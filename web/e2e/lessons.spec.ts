@@ -86,3 +86,21 @@ test("U3 asks for object code without running the program", async ({ page }) => 
   await page.getByTestId("predict-submit").click();
   await expect(page.getByTestId("predict-verdict")).toContainText("答對了");
 });
+
+test("U5 compares SIC, SIC/XE and RISC-V side by side and predicts a RISC-V register", async ({ page }) => {
+  await home(page);
+  await page.getByTestId("lesson-u5-03-cisc-risc").click();
+  await page.getByTestId("next").click(); // -> compare
+  await expect(page.getByTestId("compare")).toBeVisible({ timeout: 20_000 });
+  const reads = page.getByTestId("compare-data_reads");
+  await expect(reads).toContainText("31");
+  await expect(reads).toContainText("5");
+  await home(page);
+  await page.getByTestId("lesson-u5-01-loadstore").click();
+  await page.getByTestId("next").click(); // watch
+  await page.getByTestId("next").click(); // predict a2 after add
+  await expect(page.getByTestId("reg-a2")).toBeVisible();
+  await page.getByTestId("predict-input").fill("12");
+  await page.getByTestId("predict-submit").click();
+  await expect(page.getByTestId("predict-verdict")).toContainText("答對了");
+});

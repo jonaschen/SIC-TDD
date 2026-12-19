@@ -34,8 +34,11 @@ core/                     Python simulator core (package: cpusim)
     devices.py            I/O devices and the device manager
     isa/                  ISA plug-ins: base interface + registry
       sic/                SIC: opcode table, decoder, semantics, loader, two-pass assembler, examples
+      sicxe/              SIC/XE: formats 1-4, addressing modes, floats, XE assembler (literals, EQU, ORG)
+      rv32i/              RISC-V RV32I + M: decoder, semantics, ecall I/O, assembler with pseudo-instructions
     microarch/            microarchitecture plug-ins: base interface + functional model
     lessons/              lesson loading and exercise grading
+    compare.py            side-by-side cost measurements (instructions, code size, memory accesses)
     session.py            facade used by UIs, lessons and tests
     api.py                JSON API the web UI calls through Pyodide
   tests/                  pytest suite mirroring src/
@@ -52,7 +55,7 @@ Web app (needs Node 24):
 ```bash
 cd web
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173  (open it over http: index.html from file:// stays blank)
 npm test           # unit tests
 npm run build && npm run e2e   # end-to-end tests in Chrome
 ```
