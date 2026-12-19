@@ -13,6 +13,9 @@ from .optab import OpcodeTable
 from .parser import LineParser
 from .symtab import SymbolTable
 
+# Statements that take no operand: whatever follows the mnemonic is a comment.
+NO_OPERAND = frozenset({"RSUB", "LTORG", "NOBASE", "FIX", "FLOAT", "NORM", "SIO", "HIO", "TIO"})
+
 
 class AssemblyError(ValueError):
     """An error in the source program, tied to a line number (1-based)."""
@@ -160,9 +163,11 @@ class PassOne:
 
         for lineno, text in statements:
             label, mnemonic, operand = self.parser.parse(text)
+            upper = (mnemonic or "").upper()
+            if upper.lstrip("+") in NO_OPERAND:
+                operand = None
             line = SourceLine(lineno, text, label, mnemonic, operand, locctr)
             result.lines.append(line)
-            upper = (mnemonic or "").upper()
 
             key = literal_key((operand or "").lstrip("+"))
             if key and key not in pool and key not in result.literals:

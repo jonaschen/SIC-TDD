@@ -105,3 +105,8 @@ def test_sic_literals_are_pooled_once_at_end():
     assert pool == [("=C'EOF'", "454F46"), ("=X'05'", "05"), ("=10", "00000A")]
     assert result.listing[1].object_code == "00100F"  # LDA =C'EOF' -> the pool, after J *
     assert result.listing[2].object_code == "28100F"  # the same literal is not duplicated
+
+
+def test_comments_after_no_operand_statements_are_not_operands():
+    result = assemble("P START 1000\nF RSUB    RETURN TO CALLER\n LTORG   POOL HERE\n END F\n")
+    assert result.ok and [line.operand for line in result.listing[1:3]] == [None, None]

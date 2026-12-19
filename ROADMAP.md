@@ -10,7 +10,7 @@ The phases, scope and exit criteria are defined in
 | P2 | Web MVP: Vite + React, Pyodide worker, editor, register / memory views, step / undo | ✅ Done |
 | P3 | Lesson engine + units U1–U2 (first version for students) | ✅ Done |
 | P4 | System-software visualization (assembler, loader) + simple datapath diagram | ✅ Done |
-| P5 | SIC/XE: formats 1–4, `nixbpe` addressing, effective-address visualizer | 🟡 Core done, polish left |
+| P5 | SIC/XE: formats 1–4, `nixbpe` addressing, effective-address visualizer | ✅ Done |
 | P6 | RISC-V RV32I + side-by-side comparison mode | ⏳ |
 | P7 | Multi-cycle and 5-stage pipeline, hazards, forwarding, branch predictors | ⏳ |
 | P8 | Cache hierarchy and visualization | ⏳ |
@@ -82,13 +82,12 @@ The phases, scope and exit criteria are defined in
 - `ISA.explain()` + API `view.next`: how the next instruction finds its operand; **effective-address panel** (bit fields, mode, TA formula, operand)
 - API `set_isa`, examples per ISA; memory sync from `mem_write` events (full compare only after fast runs, undo or trace overflow)
 - Web: ISA selector (sandbox program kept per ISA), XE syntax highlighting, XE registers; lessons can set `isa`
-- Unit U4 (3 lessons: formats and registers, addressing modes, PC / base relative and format 4)
+- Unit U4 (4 lessons: formats and registers, addressing modes, PC / base relative and format 4, EQU and literals)
 
 ## Next session (P5 polish, then P6)
 
 - ✅ `sicxe-functional` datapath, 5-digit addresses, EQU / ORG / expressions / literals + LTORG (Beck Fig. 2.10 golden)
-- Lesson U4-04 on EQU and literals (draft programs were removed, to be rewritten)
-- Listing shows the comment after no-operand statements (RSUB, LTORG) as an operand: cosmetic
+- ✅ Lesson U4-04 (EQU, expressions, literals); comments after RSUB / LTORG no longer shown as operands
 - Program blocks (USE) and control sections (CSECT, EXTDEF/EXTREF) are not implemented yet
 - English text for lessons; review U4 wording with a student
 - Traced speed dropped to ~66k instr/s (generic addressing); optimise the SIC fast path if needed

@@ -1,0 +1,54 @@
+id = "u4-04-literals"
+order = 4
+isa = "sicxe"
+title = { "zh-TW" = "EQU、運算式與 literal", en = "EQU, expressions and literals" }
+summary = { "zh-TW" = "讓組譯器替你算常數、管理常數池。", en = "Let the assembler compute constants and manage the constant pool." }
+program = "lit.asm"
+panels = ["assembler", "ea", "registers"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "watch"
+section = "watch"
+notes = [{ line = 2, section = "note-literal" }, { line = 4, section = "note-equ" }]
+
+[[steps]]
+type = "predict"
+section = "predict-code"
+answer = { object_code_line = 2 }
+explain = "predict-code-explain"
+
+[[steps]]
+type = "predict"
+section = "predict-maxlen"
+answer = { symbol_address = "MAXLEN" }
+explain = "predict-maxlen-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-reloc"
+choices = [
+  { "zh-TW" = "BUFEND + BUF", en = "BUFEND + BUF" },
+  { "zh-TW" = "BUFEND - BUF", en = "BUFEND - BUF" },
+  { "zh-TW" = "兩個都需要", en = "Both" },
+  { "zh-TW" = "兩個都不需要", en = "Neither" },
+]
+answer = 1
+explain = "quiz-reloc-explain"
+
+[[steps]]
+type = "exercise"
+section = "task"
+starter = "starter.asm"
+solution = "solution.asm"
+hints = ["hint-1", "hint-2"]
+static = [
+  { type = "not_uses_mnemonic", mnemonic = "BYTE" },
+  { type = "symbol", symbol = "MAXLEN", equals = 20 },
+]
+
+[[steps.runs]]
+checks = [{ type = "halts" }, { type = "memory_bytes", symbol = "BUF", text = "ZZZZZZZZZZZZZZZZZZZZ" }]
