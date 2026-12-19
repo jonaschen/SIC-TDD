@@ -1,0 +1,120 @@
+"""Contract tests for the JSON API used by the web front end."""
+
+import base64
+import json
+
+import pytest
+
+from cpusim.api import API_VERSION, Api
+from cpusim.isa.sic import examples
+
+
+def call(api: Api, method: str, **params):
+    response = json.loads(api.handle(json.dumps({"id": 7, "method": method, "params": params})))
+    assert response["id"] == 7
+    return response
+
+
+def ok(api: Api, method: str, **params):
+    response = call(api, method, **params)
+    assert response["ok"], response
+    return response["result"]
+
+
+@pytest.fixture
+def api() -> Api:
+    return Api()
+
+
+def test_hello(api):
+    info = ok(api, "hello")
+    assert info["api_version"] == API_VERSION
+    assert "sic" in info["isas"]
+    assert info["devices"] == {"input": 0xF1, "output": 0x05}
+
+
+def test_errors_are_reported_not_raised(api):
+    response = call(api, "no_such_method")
+    assert not response["ok"]
+    assert "Unknown method" in response["error"]["message"]
+    assert json.loads(api.handle("not json"))["ok"] is False
+
+
+def test_assemble_loads_and_returns_full_memory(api):
+    result = ok(api, "assemble", source=examples.load("copy"))
+    assert result["assembly"]["ok"]
+    view = result["view"]
+    assert view["pc"] == 0x1000
+    memory = base64.b64decode(view["memory_full"])
+    assert len(memory) == 32768
+    assert memory[0x1000:0x1003] == bytes.fromhex("141033")
+
+
+def test_assembly_errors_do_not_change_the_machine(api):
+    ok(api, "assemble", source=examples.load("copy"))
+    result = ok(api, "assemble", source=" START 0\n LDA NOPE\n END\n")
+    assert not result["assembly"]["ok"]
+    assert result["assembly"]["errors"] == [{"line": 2, "message": "Undefined symbol: NOPE"}]
+    assert result["view"]["pc"] == 0x1000
+
+
+STORE = " START 1000\n LDA K\n STA R\n J *\nK WORD 5\nR WORD 0\n END\n"
+
+
+def test_step_reports_only_changed_memory_blocks(api):
+    ok(api, "assemble", source=STORE)
+    view = ok(api, "step", n=2)  # STA R changes 100C..100E
+    assert "memory_full" not in view
+    assert [b["addr"] for b in view["memory_blocks"]] == [0x1000]
+    block = base64.b64decode(view["memory_blocks"][0]["data"])
+    assert block[0x0C:0x0F] == bytes([0, 0, 5])
+    assert view["executed"] == 2
+    assert any(e["kind"] == "retire" for e in view["events"])
+    assert ok(api, "view")["memory_blocks"] == []
+
+
+def test_copy_program_through_the_api(api):
+    ok(api, "assemble", source=examples.load("copy"))
+    ok(api, "set_input", text="ABC\\0\\0")
+    result = ok(api, "run")
+    assert result["reason"] == "halted"  # RSUB to the monitor's J * at address 0
+    assert result["pc"] == 0
+    assert result["output"] == "ABCEOF"
+    assert result["input_remaining"] == 0
+
+
+def test_reset_restores_the_loaded_program_and_input(api):
+    ok(api, "assemble", source=examples.load("copy"))
+    ok(api, "set_input", text="X\\0\\0")
+    ok(api, "set_breakpoints", addresses=[0])
+    ok(api, "run", fast=True)
+    view = ok(api, "reset")
+    assert view["pc"] == 0x1000
+    assert view["output"] == ""
+    assert view["input_remaining"] == 3
+    assert view["breakpoints"] == [0]
+    assert "memory_full" in view
+
+
+def test_undo_reports_restored_memory(api):
+    ok(api, "assemble", source=STORE)
+    ok(api, "step", n=2)
+    view = ok(api, "undo")
+    assert view["undone"] == 1
+    assert view["pc"] == 0x1003
+    assert [b["addr"] for b in view["memory_blocks"]] == [0x1000]
+    assert view["events"] == []
+
+
+def test_examples(api):
+    assert "copy" in ok(api, "examples")
+    assert "COPY" in ok(api, "example", name="copy")
+
+
+def test_illegal_instruction_returns_the_state_with_an_error(api):
+    ok(api, "assemble", source=" START 1000\n LDA K\nK BYTE X'FF0000'\n END\n")
+    result = ok(api, "run")
+    assert result["reason"] == "error"
+    assert "Opcode FF is not implemented" in result["error"]
+    assert result["registers"]["A"] == 0xFF0000
+    assert result["executed"] == 1

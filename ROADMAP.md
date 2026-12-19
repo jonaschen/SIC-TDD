@@ -7,8 +7,8 @@ The phases, scope and exit criteria are defined in
 |---|---|---|
 | P0 | Core refactor: `core/` package, ISA / microarchitecture plug-ins, event trace, undo, `Session`, CI | ✅ Done |
 | P1 | Complete SIC instruction set, assembler Pass 2 (H/T/E records, listing) | ✅ Done |
-| P2 | Web MVP: Vite + React, Pyodide worker, editor, register / memory views, step / undo | ⏳ Next |
-| P3 | Lesson engine + units U1–U2 (first version for students) | ⏳ |
+| P2 | Web MVP: Vite + React, Pyodide worker, editor, register / memory views, step / undo | ✅ Done |
+| P3 | Lesson engine + units U1–U2 (first version for students) | ⏳ Next |
 | P4 | System-software visualization (assembler, loader) + simple datapath diagram | ⏳ |
 | P5 | SIC/XE: formats 1–4, `nixbpe` addressing, effective-address visualizer | ⏳ |
 | P6 | RISC-V RV32I + side-by-side comparison mode | ⏳ |
@@ -38,7 +38,21 @@ The phases, scope and exit criteria are defined in
 - `assemble()` collects all errors with line numbers instead of stopping at the first; `Session.assemble()` assembles and loads
 - Beck Fig. 2.1 COPY ships as `cpusim.isa.sic.examples`; its object program matches Fig. 2.3 byte for byte and it runs end to end
 
+## P2 — delivered
+
+- `web/`: Vite 8 + React 19 + TypeScript 7 app; the Python core runs in Pyodide 314 (Python 3.14) inside a Web Worker
+- `cpusim.api`: versioned JSON API (assemble, step, run, undo, reset, breakpoints, device input); memory is synced as changed 256-byte blocks
+- CodeMirror editor with SIC highlighting, error markers, breakpoint gutter and the current-PC line
+- Register view (hex / dec / bin, CC and mode, changed registers highlighted), memory hex dump (PC, written bytes, symbols, follow PC), I/O device panel, listing / SYMTAB / object code
+- Run control: step, back (undo), run at 1–30 steps/s for animation or at full speed in chunks, stop; F10 / Shift+F10 / F5 / Ctrl+Enter
+- Fast run mode in the core (`Session.run(fast=True)`, no undo history)
+- Illegal instructions stop the run with the machine state shown, instead of failing silently
+- The web machine keeps `J *` at address 0 as a minimal monitor, so programs that `RSUB` to their caller (Beck's COPY) halt cleanly
+- Traditional Chinese / English UI, light and dark themes, offline support via a service worker
+- CI: unit tests, build and Playwright end-to-end tests; deployment to GitHub Pages on `main`
+
 ## Known items carried forward
 
 - M records are not generated (SIC programs are absolute); needed with SIC/XE relocation in P5.
-- Throughput with full tracing is ~85k instructions/s in native CPython (~266k/s without tracing). A trace-free "fast run" mode is planned with the web MVP (P2) to reach the 10⁵/s target under Pyodide.
+- Measured under Pyodide (Node, Python 3.14): ~38k instructions/s traced, ~78k/s in fast mode — below the 10⁵/s target, but ample for teaching programs. Revisit if lessons need longer runs.
+- GitHub Pages must be enabled once in the repository settings (Source: GitHub Actions).

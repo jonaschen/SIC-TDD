@@ -124,3 +124,33 @@ def test_reset_clears_history():
     s.reset()
     assert not s.can_undo
     assert s.registers.PC == 0
+
+
+def test_fast_run_gives_the_same_result_and_clears_history():
+    traced, fast = make_session(), make_session()
+    traced.step()
+    fast.step()
+    assert fast.can_undo
+    r1, r2 = traced.run(), fast.run(fast=True)
+    assert (r1.reason, r1.steps) == (r2.reason, r2.steps)
+    assert traced.registers.snapshot() == fast.registers.snapshot()
+    assert traced.read_memory(0, 0x2000) == fast.read_memory(0, 0x2000)
+    assert traced.microarch.stats() == fast.microarch.stats()
+    assert not fast.can_undo
+    # Tracing is back on afterwards
+    fast.registers.PC = 0x1000
+    fast.step()
+    assert fast.can_undo
+
+
+def test_fast_run_stops_at_breakpoints_and_handles_traps():
+    s = make_session()
+    s.breakpoints.add(0x1006)
+    assert s.run(fast=True).reason == "breakpoint"
+    t = Session()
+    t.memory.write_word(0x09, 0x0700)
+    t.memory.write_word(0x0700, 0x3C0700)  # handler: J *
+    t.memory.write_bytes(0x2000, bytes([0xB0, 0x50]))  # SVC 5
+    t.registers.PC = 0x2000
+    assert t.run(fast=True).reason == "halted"
+    assert t.registers.PC == 0x0700

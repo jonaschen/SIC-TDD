@@ -105,11 +105,22 @@ class Session:
                 break
         return executed
 
-    def run(self, max_steps: int = 100_000) -> RunResult:
+    def run(self, max_steps: int = 100_000, fast: bool = False) -> RunResult:
         """
         Run until the program halts, the PC reaches a breakpoint (checked
         before each instruction except the first) or ``max_steps`` instructions.
+
+        ``fast=True`` skips event recording (several times faster) and clears
+        the undo history, since the skipped steps cannot be reversed.
         """
+        if fast:
+            self.state.attach_trace(None)
+            try:
+                reason, steps = self.microarch.run_untraced(max_steps, self.breakpoints)
+            finally:
+                self.state.attach_trace(self.trace)
+                self.trace.clear()
+            return RunResult(reason, steps)
         for steps in range(max_steps):
             if steps and self.state.pc in self.breakpoints:
                 return RunResult("breakpoint", steps)

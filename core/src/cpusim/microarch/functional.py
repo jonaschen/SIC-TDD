@@ -26,6 +26,32 @@ class FunctionalModel(Microarch):
             text = self._text_cache[key] = self.isa.disassemble(inst)
         return text
 
+    def run_untraced(self, max_steps: int, breakpoints: set[int]) -> tuple[str, int]:
+        isa, state = self.isa, self.state
+        regs, pc_name = state.registers, state.pc_register
+        decode, execute = isa.decode, isa.execute
+        reason, steps = "max_steps", max_steps
+        for i in range(max_steps):
+            pc = regs.read(pc_name)
+            if i and pc in breakpoints:
+                reason, steps = "breakpoint", i
+                break
+            try:
+                inst = decode(state, pc)
+                execute(state, inst)
+            except Trap as t:
+                isa.take_trap(state, t)
+                self.cycles += 1
+                self.retired += 1
+                continue
+            self.cycles += 1
+            self.retired += 1
+            if isa.is_halt(state, inst, pc):
+                self.halted = True
+                reason, steps = "halted", i + 1
+                break
+        return reason, steps
+
     def step_instruction(self) -> StepResult:
         isa, state, trace = self.isa, self.state, self.trace
         pc = state.pc

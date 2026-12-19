@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        # 3.12 matches the Python shipped with Pyodide, which runs the core in the browser.
-        python-version: ["3.11", "3.12", "3.13"]
+        # 3.14 matches the Python shipped with Pyodide 314, which runs the core in the browser.
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
     defaults:
       run:
         working-directory: core

@@ -1,0 +1,261 @@
+import { create } from "zustand";
+import type { Lang, MessageKey } from "./i18n";
+import { SimClient } from "./sim/client";
+import type { Radix } from "./sim/format";
+import { lineToAddress } from "./sim/lines";
+import { applyMemory, changedRegisters, writtenAddresses } from "./sim/memory";
+import type { AssemblyResult, Hello, View } from "./sim/types";
+
+const STORAGE_KEY = "cpusim.source";
+const CHUNK = 20_000; // instructions per call when running at full speed
+
+export interface Status {
+  key: MessageKey;
+  detail?: string; // free text, e.g. an exception message
+  tone: "info" | "ok" | "warn" | "error";
+}
+
+interface State {
+  phase: "loading" | "ready" | "error";
+  hello: Hello | null;
+  status: Status;
+  lang: Lang;
+  radix: Radix;
+
+  source: string;
+  dirty: boolean; // source changed since the last successful assembly
+  assembly: AssemblyResult | null;
+  examples: string[];
+
+  view: View | null;
+  memory: Uint8Array;
+  written: Set<number>;
+  changedRegs: Set<string>;
+
+  breakpointLines: Set<number>;
+  inputText: string;
+
+  running: boolean;
+  speed: number; // steps per second while running; 0 = as fast as possible
+  fast: boolean; // full-speed runs skip event recording (no undo)
+
+  init(): Promise<void>;
+  setSource(source: string): void;
+  loadExample(name: string): Promise<void>;
+  assemble(): Promise<void>;
+  reset(): Promise<void>;
+  step(): Promise<void>;
+  undo(): Promise<void>;
+  run(): Promise<void>;
+  stop(): void;
+  toggleBreakpoint(line: number): Promise<void>;
+  setInput(text: string): Promise<void>;
+  setLang(lang: Lang): void;
+  setRadix(radix: Radix): void;
+  setSpeed(speed: number): void;
+  setFast(fast: boolean): void;
+}
+
+let client: SimClient | null = null;
+let stopRequested = false;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function initialLang(): Lang {
+  const saved = localStorage.getItem("cpusim.lang");
+  if (saved === "en" || saved === "zh-TW") return saved;
+  return navigator.language.toLowerCase().startsWith("zh") ? "zh-TW" : "en";
+}
+
+export const useStore = create<State>((set, get) => {
+  /** Merge a view from the core into the state. */
+  function applyView(view: View, extra: Partial<State> = {}) {
+    set((s) => ({
+      view,
+      memory: applyMemory(s.memory, view),
+      written: writtenAddresses(view),
+      changedRegs: changedRegisters(view),
+      ...extra,
+    }));
+  }
+
+  function fail(error: unknown) {
+    set({ status: { key: "status.ready", detail: String((error as Error).message ?? error), tone: "error" }, running: false });
+  }
+
+  function statusFor(view: View): Status | null {
+    if (view.reason === "error") return { key: "status.illegal", detail: view.error, tone: "error" };
+    if (view.reason === "breakpoint") return { key: "status.breakpoint", tone: "warn" };
+    if (view.halted) return { key: "status.halted", tone: "ok" };
+    if (view.reason === "max_steps") return { key: "status.max_steps", tone: "warn" };
+    return null;
+  }
+
+  async function syncBreakpoints() {
+    const { assembly, breakpointLines } = get();
+    if (!client || !assembly?.ok) return;
+    const map = lineToAddress(assembly.listing);
+    const addresses = [...breakpointLines].map((line) => map.get(line)).filter((a): a is number => a !== undefined);
+    await client.setBreakpoints(addresses);
+  }
+
+  return {
+    phase: "loading",
+    hello: null,
+    status: { key: "status.loading", tone: "info" },
+    lang: initialLang(),
+    radix: "hex",
+    source: localStorage.getItem(STORAGE_KEY) ?? "",
+    dirty: true,
+    assembly: null,
+    examples: [],
+    view: null,
+    memory: new Uint8Array(0),
+    written: new Set(),
+    changedRegs: new Set(),
+    breakpointLines: new Set(),
+    inputText: "",
+    running: false,
+    speed: 0,
+    fast: false,
+
+    async init() {
+      if (client) return;
+      client = new SimClient();
+      try {
+        const hello = await client.ready;
+        const examples = await client.examples();
+        set({ hello, examples, phase: "ready", status: { key: "status.noProgram", tone: "info" } });
+        if (get().source) await get().assemble();
+        else await get().loadExample("copy");
+      } catch (error) {
+        set({ phase: "error", status: { key: "status.error", detail: String(error), tone: "error" } });
+      }
+    },
+
+    setSource(source) {
+      localStorage.setItem(STORAGE_KEY, source);
+      set({ source, dirty: true, status: { key: "status.dirty", tone: "warn" } });
+    },
+
+    async loadExample(name) {
+      if (!client) return;
+      const source = await client.example(name);
+      get().setSource(source);
+      set({ breakpointLines: new Set() });
+      await get().assemble();
+    },
+
+    async assemble() {
+      if (!client || get().running) return;
+      try {
+        const { assembly, view } = await client.assemble(get().source);
+        if (assembly.ok) {
+          applyView(view, { assembly, dirty: false, status: { key: "status.ready", tone: "ok" } });
+          await syncBreakpoints();
+          if (get().inputText) applyView(await client.setInput(get().inputText));
+        } else {
+          set({ assembly, status: { key: "asm.errors", detail: `${assembly.errors.length}`, tone: "error" } });
+        }
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    async reset() {
+      if (!client) return;
+      get().stop();
+      try {
+        applyView(await client.reset(), { status: { key: "status.ready", tone: "ok" } });
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    async step() {
+      if (!client || get().running) return;
+      try {
+        const view = await client.step(1);
+        applyView(view, { status: statusFor(view) ?? { key: "status.ready", tone: "ok" } });
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    async undo() {
+      if (!client || get().running) return;
+      try {
+        applyView(await client.undo(1), { status: { key: "status.ready", tone: "ok" } });
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    async run() {
+      if (!client || get().running || !get().assembly?.ok) return;
+      stopRequested = false;
+      set({ running: true, status: { key: "status.running", tone: "info" } });
+      try {
+        for (;;) {
+          const { speed, fast } = get();
+          let view: View;
+          if (speed === 0) {
+            view = await client.run(CHUNK, fast);
+          } else {
+            view = await client.step(1);
+            if (view.breakpoints.includes(view.pc)) view = { ...view, reason: "breakpoint" };
+          }
+          applyView(view);
+          const done = statusFor(view);
+          if (done && done.key !== "status.max_steps") {
+            set({ status: done });
+            break;
+          }
+          if (stopRequested) {
+            set({ status: { key: "status.ready", tone: "info" } });
+            break;
+          }
+          await sleep(speed === 0 ? 0 : 1000 / speed);
+        }
+      } catch (error) {
+        fail(error);
+      } finally {
+        set({ running: false });
+      }
+    },
+
+    stop() {
+      stopRequested = true;
+    },
+
+    async toggleBreakpoint(line) {
+      const next = new Set(get().breakpointLines);
+      if (next.has(line)) next.delete(line);
+      else next.add(line);
+      set({ breakpointLines: next });
+      await syncBreakpoints();
+    },
+
+    async setInput(text) {
+      set({ inputText: text });
+      if (!client || get().phase !== "ready") return;
+      try {
+        applyView(await client.setInput(text));
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    setLang(lang) {
+      localStorage.setItem("cpusim.lang", lang);
+      document.documentElement.lang = lang;
+      set({ lang });
+    },
+    setRadix: (radix) => set({ radix }),
+    setSpeed: (speed) => set({ speed }),
+    setFast: (fast) => set({ fast }),
+  };
+});
+
+/** Hook returning a translate function bound to the current language. */
+export { translate } from "./i18n";
