@@ -26,11 +26,13 @@ def available_isas() -> list[str]:
 
 def _load_builtins() -> None:
     if "sic" not in _REGISTRY:
+        from .rv32i import RV32I
         from .sic import SIC
         from .sicxe import SICXE
 
         register_isa("sic", SIC)
         register_isa("sicxe", SICXE)
+        register_isa("rv32i", RV32I)
 
 
 __all__ = [

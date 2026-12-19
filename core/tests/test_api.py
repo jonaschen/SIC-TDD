@@ -174,3 +174,14 @@ def test_switching_to_sicxe(api):
     view = ok(api, "step")
     assert view["next"]["mnemonic"] == "LDB" and view["next"]["mode"] == "immediate"
     assert not call(api, "set_isa", isa="z80")["ok"]
+
+
+def test_switching_to_rv32i(api):
+    ok(api, "set_isa", isa="rv32i")
+    assert ok(api, "examples") == ["copy", "hello", "sum"]
+    ok(api, "assemble", source=ok(api, "example", name="sum"))
+    ok(api, "step", n=2)
+    view = ok(api, "step")
+    assert view["next"]["mnemonic"] == "addi" and view["next"]["rv_format"] == "I"
+    view = ok(api, "run", max_steps=1000)
+    assert view["registers"]["a0"] == 55

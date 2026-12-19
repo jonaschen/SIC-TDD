@@ -21,11 +21,15 @@ OUTPUT_DEVICE = 0x05
 # end of memory (IndexError from Memory).
 FAULTS = (IllegalInstruction, IndexError)
 
-# Per ISA: address and machine code of the monitor's idle loop (J to itself).
+# Per ISA: address and machine code of the monitor's idle loop (a jump to
+# itself), and the return-address register that points at it.
 MONITOR = {
-    "sic": (0x7FFD, bytes.fromhex("3C7FFD")),  # J 7FFD
-    "sicxe": (0xFFFFC, bytes.fromhex("3F1FFFFC")),  # +J FFFFC
+    "sic": (0x7FFD, bytes.fromhex("3C7FFD"), "L"),  # J 7FFD
+    "sicxe": (0xFFFFC, bytes.fromhex("3F1FFFFC"), "L"),  # +J FFFFC
+    "rv32i": (0xFFFC, bytes.fromhex("6F000000"), "ra"),  # jal zero, 0
 }
+# Initial stack pointer, for ISAs that have one (below the monitor).
+STACK_TOP = {"rv32i": ("sp", 0xFFF0)}
 
 
 def decode_escapes(text: str) -> str:
@@ -58,9 +62,12 @@ def prepare(
     session.breakpoints = breakpoints
     attach_devices(session, input_text)
     if session.isa_id in MONITOR:
-        address, code = MONITOR[session.isa_id]
+        address, code, register = MONITOR[session.isa_id]
         session.memory.write_bytes(address, code)
-        session.registers.L = address
+        session.registers.write(register, address)
+    if session.isa_id in STACK_TOP:
+        register, value = STACK_TOP[session.isa_id]
+        session.registers.write(register, value)
     if object_code:
         return session.load_object_code(object_code, load_address)
     return None
