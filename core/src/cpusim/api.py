@@ -244,6 +244,9 @@ class Api:
         pipeline = getattr(session.microarch, "view", None)
         if pipeline is not None:
             view["pipeline"] = pipeline()
+        cache = getattr(session.microarch, "cache_view", None)
+        if cache is not None and session.microarch.cache is not None:
+            view["cache"] = cache()
         size = session.memory.SIZE
         if full or len(self._shadow) != size:
             memory = session.read_memory(0, size)

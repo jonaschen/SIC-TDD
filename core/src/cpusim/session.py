@@ -111,6 +111,13 @@ class Session:
         ``fast=True`` skips event recording (several times faster) and clears
         the undo history, since the skipped steps cannot be reversed.
         """
+        if fast and getattr(self.microarch, "needs_events", False):
+            # A cache needs the memory events: record them, then drop the undo history.
+            try:
+                return self.run(max_steps)
+            finally:
+                self.trace.clear()
+                self.microarch.forget_undo()
         if fast:
             self.state.attach_trace(None)
             try:

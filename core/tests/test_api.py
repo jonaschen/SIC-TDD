@@ -200,3 +200,15 @@ def test_switching_to_the_pipeline_keeps_the_program(api):
     ok(api, "set_isa", isa="sic")  # options survive an ISA switch
     assert ok(api, "view")["pipeline"]["forwarding"] is False
     assert not call(api, "set_microarch", microarch="ooo")["ok"]
+
+
+def test_a_data_cache_shows_in_the_view(api):
+    ok(api, "set_isa", isa="rv32i")
+    ok(api, "assemble", source=ok(api, "example", name="sum"))
+    ok(api, "set_microarch", microarch="functional", options={"cache": {"size": 64, "block": 16}})
+    view = ok(api, "run", max_steps=1000)
+    assert view["output"] == "55"
+    assert view["cache"]["config"]["sets"] == 4
+    assert view["stats"]["cache_misses"] >= 1 and view["cache"]["recent"]
+    assert not call(api, "set_microarch", microarch="functional", options={"cache": {"size": 3}})["ok"]
+    assert ok(api, "view")["cache"]["config"]["size"] == 64  # the old machine is kept

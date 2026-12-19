@@ -15,6 +15,8 @@ memory reads, control transfers):
 * control hazards: branches and jumps resolve in EX; when the predicted next
   PC was wrong, the two instructions fetched behind it are flushed.
 * branch prediction: not taken, taken (with a BTB), 1-bit or 2-bit counters.
+* with a data cache, a miss keeps the instruction in MEM for the miss penalty
+  and the whole pipeline behind it waits.
 """
 
 from __future__ import annotations
@@ -87,7 +89,7 @@ class PipelineModel(FunctionalModel):
         self.producers: dict[str, dict[str, Any]] = {}
         self.seq = 0
         self.counters = {"stall_cycles": 0, "data_hazards": 0, "forwards": 0, "branches": 0,
-                         "mispredicts": 0, "flushed": 0}
+                         "mispredicts": 0, "flushed": 0, "mem_stall_cycles": 0}
 
     def reset_counters(self) -> None:
         super().reset_counters()
@@ -115,18 +117,11 @@ class PipelineModel(FunctionalModel):
             record.meta["pipe_added"] = added
         return result
 
-    def undo(self, n: int = 1) -> int:
-        records = self.trace.undo(self.state, n)
-        for record in records:  # newest first
-            self.cycles -= record.meta.get("cycles", 0)
-            self.retired -= record.meta.get("retired", 0)
-            added = min(record.meta.get("pipe_added", 0), len(self.records))
-            del self.records[len(self.records) - added :]
-            if "pipe" in record.meta:
-                self._restore(record.meta["pipe"])
-        if records:
-            self.halted = False
-        return len(records)
+    def _undo_extra(self, record) -> None:
+        added = min(record.meta.get("pipe_added", 0), len(self.records))
+        del self.records[len(self.records) - added :]
+        if "pipe" in record.meta:
+            self._restore(record.meta["pipe"])
 
     def _snapshot(self) -> dict[str, Any]:
         return {
@@ -171,7 +166,12 @@ class PipelineModel(FunctionalModel):
             counters["data_hazards"] += 1
         counters["stall_cycles"] += EX - ID - 1
         counters["forwards"] += len(forwards)
-        MEM, WB = EX + 1, EX + 2  # noqa: N806
+        MEM = EX + 1  # noqa: N806
+        misses = sum(1 for a in self.last_accesses if not a.hit and a.way is not None)
+        mem_stall = misses * self.cache.config.miss_penalty if self.cache is not None else 0
+        MEM_END = MEM + mem_stall  # noqa: N806 - the last cycle in MEM
+        WB = MEM_END + 1  # noqa: N806
+        counters["mem_stall_cycles"] += mem_stall
 
         self.seq += 1
         text = self._text(inst) if inst is not None and inst.mnemonic else "?"
@@ -179,7 +179,9 @@ class PipelineModel(FunctionalModel):
             "seq": self.seq, "pc": pc, "text": text,
             "cycles": {"IF": IF, "ID": ID, "EX": EX, "MEM": MEM, "WB": WB},
             "stall_if": ID - IF - 1, "stall_id": EX - ID - 1, "hazard": hazard,
-            "forwards": forwards, "control": None, "flushed": False,
+            "forwards": forwards, "control": None, "flushed": False, "mem_stall": mem_stall,
+            "cache": [{"address": a.address, "write": a.write, "hit": a.hit, "miss": a.miss}
+                      for a in self.last_accesses],
         }
         added = [rec]
         self.next_if = IF + 1
@@ -201,9 +203,10 @@ class PipelineModel(FunctionalModel):
                 self.next_if = EX + 1
 
         for reg in (inst.dst_regs if inst is not None and not trapped else ()):
-            self.producers[reg] = {"seq": self.seq, "ex": EX, "mem": MEM, "wb": WB,
+            self.producers[reg] = {"seq": self.seq, "ex": EX, "mem": MEM_END, "wb": WB,
                                    "load": bool(inst.mem_read)}
-        self.prev = {"IF": IF, "ID": ID, "EX": EX, "MEM": MEM, "WB": WB}
+        # The next instruction may enter EX (and later MEM) once this one leaves MEM.
+        self.prev = {"IF": IF, "ID": ID, "EX": EX, "MEM": MEM_END, "WB": WB}
         self.records.extend(added)
         if len(self.records) > self.MAX_RECORDS:
             del self.records[: len(self.records) - self.MAX_RECORDS]
@@ -248,4 +251,5 @@ class PipelineModel(FunctionalModel):
 
     def describe(self) -> dict[str, Any]:
         return {"id": self.id, "name": self.name, "stages": list(STAGES),
+                "cache": self.cache is not None,
                 "options": {"forwarding": [True, False], "predictor": list(PREDICTORS)}}
