@@ -1,0 +1,49 @@
+id = "u6-02-forwarding"
+order = 2
+isa = "rv32i"
+microarch = "pipe5"
+microarch_options = { forwarding = true, predictor = "not_taken" }
+title = { "zh-TW" = "資料危障與 forwarding", en = "Data hazards and forwarding" }
+summary = { "zh-TW" = "下一條指令需要的結果還沒寫回：停頓，或是直接轉送過去。", en = "The next instruction needs a result not yet written back: stall, or forward it." }
+program = "chain.asm"
+panels = ["pipeline", "registers"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "watch"
+section = "watch-stall"
+microarch_options = { forwarding = false, predictor = "not_taken" }
+notes = [{ line = 4, section = "note-stall" }]
+
+[[steps]]
+type = "predict"
+section = "predict-stalls"
+microarch_options = { forwarding = false, predictor = "not_taken" }
+answer = { stat = "stall_cycles" }
+explain = "predict-stalls-explain"
+
+[[steps]]
+type = "watch"
+section = "watch-forward"
+notes = [{ line = 4, section = "note-forward" }]
+
+[[steps]]
+type = "predict"
+section = "predict-forward"
+answer = { stat = "cycles" }
+explain = "predict-forward-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-path"
+choices = [
+  { "zh-TW" = "從暫存器檔讀", en = "From the register file" },
+  { "zh-TW" = "從 EX/MEM 管線暫存器轉送到 ALU 的輸入", en = "Forwarded from the EX/MEM pipeline register to the ALU input" },
+  { "zh-TW" = "從資料記憶體讀", en = "From data memory" },
+  { "zh-TW" = "從指令記憶體讀", en = "From instruction memory" },
+]
+answer = 1
+explain = "quiz-path-explain"

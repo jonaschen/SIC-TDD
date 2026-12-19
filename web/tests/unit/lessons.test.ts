@@ -71,3 +71,18 @@ describe("progress", () => {
     expect(loadProgress({ getItem: () => "{oops" })).toEqual({});
   });
 });
+
+describe("judging RISC-V and pipeline answers", () => {
+  const base = { registers: { a0: 0xffffffff, a1: 0x80000000 }, readWord: () => null, cc: "", width: 32 };
+  it("uses the full 32-bit register width", () => {
+    expect(judge({ register: "a0", format: "dec" }, "-1", base).correct).toBe(true);
+    expect(judge({ register: "a0", format: "hex" }, "FFFFFFFF", base).correct).toBe(true);
+    expect(judge({ register: "a1", format: "dec" }, "0", base).correct).toBe(false); // not masked to 24 bits
+    expect(judge({ register: "a1", format: "dec" }, "1", base).expected).toBe("-2147483648");
+  });
+  it("compares run statistics", () => {
+    const stats = { ...base, stats: { cycles: 12, mispredicts: 2 } };
+    expect(judge({ stat: "cycles" }, "12", stats).correct).toBe(true);
+    expect(judge({ stat: "mispredicts" }, "3", stats)).toMatchObject({ correct: false, expected: "2" });
+  });
+});

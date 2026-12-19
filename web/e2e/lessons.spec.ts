@@ -104,3 +104,22 @@ test("U5 compares SIC, SIC/XE and RISC-V side by side and predicts a RISC-V regi
   await page.getByTestId("predict-submit").click();
   await expect(page.getByTestId("predict-verdict")).toContainText("答對了");
 });
+
+test("U6 switches forwarding per step and grades the reordering exercise by cycles", async ({ page }) => {
+  await home(page);
+  await page.getByTestId("lesson-u6-02-forwarding").click();
+  await page.getByTestId("next").click(); // watch without forwarding
+  await expect(page.getByTestId("pipeline")).toContainText("✗");
+  await page.getByTestId("next").click(); // predict stall cycles
+  await page.getByTestId("predict-input").fill("6");
+  await page.getByTestId("predict-submit").click();
+  await expect(page.getByTestId("predict-verdict")).toContainText("答對了");
+  await page.getByTestId("next").click(); // watch with forwarding
+  await expect(page.getByTestId("pipeline")).toContainText("✓");
+  await home(page);
+  await page.getByTestId("lesson-u6-03-load-use").click();
+  for (let i = 0; i < 4; i++) await page.getByTestId("next").click(); // -> exercise (quiz may need answering)
+  await expect(page.getByTestId("step-exercise")).toBeVisible();
+  await page.getByTestId("check").click();
+  await expect(page.getByTestId("check-report")).toContainText("15");
+});

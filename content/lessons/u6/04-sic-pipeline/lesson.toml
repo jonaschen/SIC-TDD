@@ -1,0 +1,36 @@
+id = "u6-04-sic-pipeline"
+order = 4
+isa = "sic"
+microarch = "pipe5"
+microarch_options = { forwarding = true, predictor = "not_taken" }
+title = { "zh-TW" = "把 SIC 放進管線", en = "Putting SIC into a pipeline" }
+summary = { "zh-TW" = "累加器加上記憶體運算元，讓幾乎每條指令都撞上危障。", en = "An accumulator with memory operands makes nearly every instruction hit a hazard." }
+program = "sum-sic.asm"
+panels = ["pipeline", "registers"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "watch"
+section = "watch"
+notes = [{ line = 7, section = "note-lda" }, { line = 8, section = "note-add" }, { line = 9, section = "note-sta" }]
+
+[[steps]]
+type = "predict"
+section = "predict-stalls"
+answer = { stat = "stall_cycles" }
+explain = "predict-stalls-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-why"
+choices = [
+  { "zh-TW" = "SIC 的指令比較長", en = "SIC instructions are longer" },
+  { "zh-TW" = "只有一個累加器 A，而且運算指令要先從記憶體讀運算元：每條都像 load，下一條又馬上要用 A", en = "There is only one accumulator A and arithmetic reads its operand from memory: each acts like a load whose result the next instruction needs at once" },
+  { "zh-TW" = "SIC 沒有分支指令", en = "SIC has no branches" },
+  { "zh-TW" = "SIC 的記憶體比較小", en = "SIC has less memory" },
+]
+answer = 1
+explain = "quiz-why-explain"

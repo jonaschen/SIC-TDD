@@ -1,6 +1,6 @@
 // Promise-based client for the simulator worker.
 import type { CheckReport, CheckSpec } from "../lessons/types";
-import type { AssemblyResult, Hello, LoadResult, View, Measurement } from "./types";
+import type { AssemblyResult, Hello, LoadResult, View, Measurement, MicroarchOptions } from "./types";
 
 type ApiResponse = { ok: true; result: unknown } | { ok: false; error: { type: string; message: string } };
 
@@ -59,6 +59,8 @@ export class SimClient {
   setInput = (text: string) => this.call<View>("set_input", { text });
   examples = () => this.call<string[]>("examples");
   setIsa = (isa: string) => this.call<{ hello: Hello; view: View }>("set_isa", { isa });
+  setMicroarch = (microarch: string, options: MicroarchOptions) =>
+    this.call<{ hello: Hello; load: LoadResult | null; view: View }>("set_microarch", { microarch, options });
   example = (name: string) => this.call<string>("example", { name });
   compare = (programs: { isa: string; source: string; input?: string }[]) =>
     this.call<Measurement[]>("compare", { programs });

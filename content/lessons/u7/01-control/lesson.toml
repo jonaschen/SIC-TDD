@@ -1,0 +1,49 @@
+id = "u7-01-control"
+order = 1
+isa = "rv32i"
+microarch = "pipe5"
+microarch_options = { forwarding = true, predictor = "not_taken" }
+title = { "zh-TW" = "控制危障：分支的代價", en = "Control hazards: the cost of a branch" }
+summary = { "zh-TW" = "分支在 EX 才知道要不要跳，之前抓進來的指令可能都要丟掉。", en = "A branch is resolved in EX; the instructions fetched before that may have to be thrown away." }
+program = "loop.asm"
+panels = ["pipeline", "registers"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "watch"
+section = "watch"
+notes = [{ line = 7, section = "note-branch" }]
+
+[[steps]]
+type = "predict"
+section = "predict-mispredicts"
+answer = { stat = "mispredicts" }
+explain = "predict-mispredicts-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-penalty"
+choices = [
+  { "zh-TW" = "0 個週期", en = "0 cycles" },
+  { "zh-TW" = "1 個週期", en = "1 cycle" },
+  { "zh-TW" = "2 個週期", en = "2 cycles" },
+  { "zh-TW" = "5 個週期", en = "5 cycles" },
+]
+answer = 2
+explain = "quiz-penalty-explain"
+
+[[steps]]
+type = "watch"
+section = "watch-taken"
+microarch_options = { forwarding = true, predictor = "taken" }
+notes = [{ line = 7, section = "note-btb" }]
+
+[[steps]]
+type = "predict"
+section = "predict-taken"
+microarch_options = { forwarding = true, predictor = "taken" }
+answer = { stat = "mispredicts" }
+explain = "predict-taken-explain"

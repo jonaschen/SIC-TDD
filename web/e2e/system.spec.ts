@@ -84,3 +84,28 @@ test("RISC-V: run the sum example and see a load's address", async ({ page }) =>
   await expect(page.getByTestId("output")).toHaveText("55");
   await expect(page.getByTestId("reg-a0")).toContainText("00000037");
 });
+
+test("5-stage pipeline: timing diagram, stalls without forwarding, predictor table", async ({ page }) => {
+  await sandbox(page);
+  await page.getByTestId("isa").selectOption("rv32i");
+  await page.getByTestId("examples").selectOption("sum");
+  await page.getByTestId("microarch").selectOption("pipe5");
+  await page.getByTestId("switch-pipeline").click();
+  await expect(page.getByTestId("pipeline")).toContainText("單步執行");
+  for (let i = 0; i < 4; i++) await page.getByTestId("step").click();
+  await expect(page.getByTestId("pipe-row")).toHaveCount(4);
+  await expect(page.getByTestId("pipe-grid")).toContainText("WB");
+  await page.getByTestId("predictor").selectOption("2bit");
+  await page.getByTestId("run").click();
+  await expect(page.getByTestId("output")).toHaveText("55");
+  await expect(page.getByTestId("predictor-table")).toBeVisible();
+  await expect(page.getByTestId("pipe-flushed").first()).toBeVisible();
+  const withForwarding = await page.getByTestId("cpi").textContent();
+  await page.getByTestId("forwarding").click();
+  await expect(page.getByTestId("forwarding")).not.toBeChecked();
+  await page.getByTestId("run").click();
+  await expect(page.getByTestId("output")).toHaveText("55");
+  await expect(page.getByTestId("pipeline")).toContainText("RAW");
+  expect(Number(await page.getByTestId("cpi").textContent())).toBeGreaterThan(Number(withForwarding));
+  await page.getByTestId("microarch").selectOption("functional"); // leave the sandbox as it was
+});

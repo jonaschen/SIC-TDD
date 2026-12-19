@@ -1,0 +1,53 @@
+id = "u6-03-load-use"
+order = 3
+isa = "rv32i"
+microarch = "pipe5"
+microarch_options = { forwarding = true, predictor = "not_taken" }
+title = { "zh-TW" = "load-use 停頓與指令排程", en = "Load-use stalls and instruction scheduling" }
+summary = { "zh-TW" = "forwarding 救不了的危障，以及編譯器怎麼重排指令避開它。", en = "The hazard forwarding cannot fix, and how compilers reorder instructions to avoid it." }
+program = "loaduse.asm"
+panels = ["pipeline", "registers", "datapath"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "watch"
+section = "watch"
+notes = [{ line = 9, section = "note-use" }]
+
+[[steps]]
+type = "predict"
+section = "predict-stalls"
+answer = { stat = "stall_cycles" }
+explain = "predict-stalls-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-why"
+choices = [
+  { "zh-TW" = "因為 forwarding 只能用在 add", en = "Forwarding only works for add" },
+  { "zh-TW" = "load 的資料要到 MEM 結束才拿到，那時下一條指令的 EX 已經要開始了", en = "The loaded data arrives at the end of MEM, when the next instruction's EX is already due" },
+  { "zh-TW" = "因為記憶體太慢，要等好幾百個週期", en = "Memory is slow and takes hundreds of cycles" },
+  { "zh-TW" = "因為 lw 會沖掉管線", en = "Because lw flushes the pipeline" },
+]
+answer = 1
+explain = "quiz-why-explain"
+
+[[steps]]
+type = "exercise"
+section = "task"
+starter = "starter.asm"
+solution = "solution.asm"
+hints = ["hint-1", "hint-2"]
+static = [{ type = "uses_mnemonic", mnemonic = "LW" }]
+
+[[steps.runs]]
+microarch = "pipe5"
+checks = [{ type = "halts" }, { type = "memory_word", symbol = "sum", equals = 24 }, { type = "max_cycles", value = 13 }]
+
+[[steps.runs]]
+microarch = "pipe5"
+setup = [{ symbol = "x", word = 1 }, { symbol = "y", word = 2 }, { symbol = "z", word = 3 }]
+checks = [{ type = "memory_word", symbol = "sum", equals = 6 }]

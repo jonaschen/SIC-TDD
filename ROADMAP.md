@@ -12,7 +12,7 @@ The phases, scope and exit criteria are defined in
 | P4 | System-software visualization (assembler, loader) + simple datapath diagram | ✅ Done |
 | P5 | SIC/XE: formats 1–4, `nixbpe` addressing, effective-address visualizer | ✅ Done |
 | P6 | RISC-V RV32I + side-by-side comparison mode | ✅ Done |
-| P7 | Multi-cycle and 5-stage pipeline, hazards, forwarding, branch predictors | ⏳ |
+| P7 | Multi-cycle and 5-stage pipeline, hazards, forwarding, branch predictors | ✅ Done |
 | P8 | Cache hierarchy and visualization | ⏳ |
 | P9 | Superscalar / out-of-order (Tomasulo + ROB), speculation (advanced) | ⏳ |
 
@@ -97,12 +97,24 @@ The phases, scope and exit criteria are defined in
 - Unit U5 (3 lessons: load/store and registers, the six formats and `lui`/`addi`, CISC vs RISC with SIC / SIC/XE / RISC-V side by side)
 - Not done: the official `riscv-tests` rv32ui suite is not vendored; instead spec encodings and per-instruction edge cases are tested (`tests/isa/rv32i`)
 
-## Next session (P7: pipelining)
+## P7 — delivered
 
-- Multi-cycle model and a 5-stage pipeline microarchitecture (IF ID EX MEM WB) using `DecodedInst.src_regs / dst_regs / op_class` for hazards: stalls, forwarding, flushes
-- Pipeline timing diagram (cycle × stage) and pipelined datapath with forwarding wires
-- Branch predictor plug-ins: static, 1-bit, 2-bit, BTB; unit U6 / U7
-- Leftovers: program blocks and control sections in the SIC/XE assembler; English lesson text; SIC traced speed (~66k instr/s)
+- Microarchitecture `pipe5` (`cpusim.microarch.pipeline`): a timing model of the classic 5-stage pipeline (IF ID EX MEM WB) on top of the functional model, so architectural state is identical and every ISA works (hazards come from `DecodedInst.src_regs / dst_regs / op_class`; SIC arithmetic with a memory operand behaves like a load)
+- Data hazards with or without forwarding (EX/MEM and MEM/WB paths), load-use stalls; branches and jumps resolve in EX and a misprediction flushes the two wrong-path instructions (shown as flushed rows)
+- Branch predictors: predict not taken, predict taken with a BTB, 1-bit, 2-bit saturating counters; per-branch table in the view
+- Counters (stall cycles, forwards, branches, mispredictions, flushed), CPI; undo restores the timing exactly
+- Microarchitecture options through `Session(..., **options)` and API `set_microarch` (keeps the loaded program); `view.pipeline`
+- Web: microarchitecture selector, forwarding toggle and predictor choice in the sandbox; **pipeline timing diagram** panel (instruction × cycle, stalls, flushes, forwarding and branch badges, predictor table)
+- Lessons: `microarch` / `microarch_options` per lesson and per step, predict answers about the whole run (`stat`), exercise check `max_cycles` on a pipelined run
+- Units U6 (pipelining, forwarding, load-use and instruction scheduling, SIC in a pipeline) and U7 (control hazards, BTB, 1-bit vs 2-bit predictors)
+- Not done: a separate multi-cycle model and a pipelined datapath diagram with forwarding wires (the timing diagram carries that information for now)
+
+## Next session (P8: caches)
+
+- Cache model between the core and memory: direct-mapped / set-associative, block size, LRU / FIFO, write-back / write-through; hit / miss events in the trace
+- Cache visualization (sets × ways with tags, valid / dirty bits, the address split into tag / index / offset), hit-rate counters, miss latency feeding into the pipeline's CPI
+- Unit U8 (locality, mapping, associativity and conflict misses, loop order)
+- Leftovers: pipelined datapath diagram; program blocks and control sections in the SIC/XE assembler; English lesson text; SIC traced speed (~66k instr/s)
 
 ## Known items carried forward
 

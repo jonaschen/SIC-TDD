@@ -47,6 +47,7 @@ function compileLesson(dir) {
     if (step.type === "predict") Object.assign(out, { stopAtLine: step.stop_at_line, answer: step.answer });
     if (step.type === "quiz") Object.assign(out, { choices: step.choices, answer: step.answer });
     if (step.explain) out.explain = text(step.explain);
+    if (step.microarch_options) out.microarchOptions = step.microarch_options;
     if (step.type === "compare") {
       out.programs = step.programs.map((p) => ({ isa: p.isa, label: p.label, source: read(p.file), input: p.input ?? "" }));
     }
@@ -59,7 +60,7 @@ function compileLesson(dir) {
     }
     return out;
   });
-  return { id: meta.id, title: meta.title, summary: meta.summary, isa: meta.isa ?? "sic", panels: meta.panels ?? null, steps };
+  return { id: meta.id, title: meta.title, summary: meta.summary, isa: meta.isa ?? "sic", microarch: meta.microarch ?? "functional", microarchOptions: meta.microarch_options ?? {}, panels: meta.panels ?? null, steps };
 }
 
 /** Datapath diagrams (content/datapaths/*.json), keyed by id. */

@@ -14,7 +14,7 @@ describe("lesson bundle", () => {
 
   it("compiles the course without leaking solutions", () => {
     const bundle = compileLessons(root);
-    expect(bundle.units.map((u: { id: string }) => u.id)).toEqual(["u1", "u2", "u3", "u4", "u5"]);
+    expect(bundle.units.map((u: { id: string }) => u.id)).toEqual(["u1", "u2", "u3", "u4", "u5", "u6", "u7"]);
     expect(Object.keys(bundle.datapaths)).toContain("sic-functional");
     expect(Object.keys(bundle.datapaths)).toContain("sicxe-functional");
     expect(Object.keys(bundle.datapaths)).toContain("rv32i-functional");

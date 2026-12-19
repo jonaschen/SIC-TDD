@@ -72,7 +72,10 @@ def _static(check: Check, assembly) -> Result:
 
 
 def _run(isa: str, assembly, run: dict[str, Any]) -> list[Result]:
-    session = Session(isa=isa)
+    # A run may use a timing model, e.g. to require a pipeline schedule without stalls.
+    session = Session(
+        isa=isa, microarch=run.get("microarch", "functional"), **run.get("microarch_options", {})
+    )
     load = webmachine.prepare(
         session, assembly.object_code, run.get("input", ""), run.get("load_address")
     )
@@ -141,6 +144,11 @@ def _check_output(check: Check, ctx: _Context) -> Result:
     return _result(check, actual == check["equals"], expected=check["equals"], actual=actual)
 
 
+def _check_max_cycles(check: Check, ctx: _Context) -> Result:
+    cycles = ctx.session.microarch.cycles
+    return _result(check, cycles <= check["value"], limit=check["value"], actual=cycles)
+
+
 def _check_max_executed(check: Check, ctx: _Context) -> Result:
     executed = ctx.session.microarch.retired
     return _result(check, executed <= check["value"], limit=check["value"], actual=executed)
@@ -153,6 +161,7 @@ _RUN_CHECKS: dict[str, Callable[[Check, _Context], Result]] = {
     "memory_bytes": _check_memory_bytes,
     "output": _check_output,
     "max_executed": _check_max_executed,
+    "max_cycles": _check_max_cycles,
 }
 
 

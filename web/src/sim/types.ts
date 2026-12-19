@@ -17,7 +17,7 @@ export interface View {
   registers: Record<string, number>;
   halted: boolean;
   can_undo: boolean;
-  stats: { cycles: number; retired: number; cpi: number | null };
+  stats: { cycles: number; retired: number; cpi: number | null } & Partial<PipelineCounters>;
   events: SimEvent[];
   output: string;
   input_remaining: number;
@@ -27,6 +27,7 @@ export interface View {
   executed?: number;
   undone?: number;
   next?: Explain | null; // how the instruction at the PC will find its operand
+  pipeline?: PipelineView; // with the pipe5 microarchitecture
   reason?: "halted" | "breakpoint" | "max_steps" | "error";
   error?: string; // with reason "error": the program reached an illegal instruction
 }
@@ -135,6 +136,47 @@ export interface RegisterInfo {
   name: string;
   width: number;
   description: string;
+}
+
+export type Stage = "IF" | "ID" | "EX" | "MEM" | "WB";
+
+export interface PipelineCounters {
+  stall_cycles: number;
+  data_hazards: number;
+  forwards: number;
+  branches: number;
+  mispredicts: number;
+  flushed: number;
+}
+
+/** One row of the pipeline timing diagram (cpusim.microarch.pipeline). */
+export interface PipeRecord {
+  seq: number | null; // null for a flushed wrong-path instruction
+  pc: number;
+  text: string;
+  cycles: Partial<Record<Stage, number>>;
+  stall_if: number; // cycles held in IF
+  stall_id: number; // cycles held in ID (bubbles in EX)
+  hazard: "load-use" | "raw" | null;
+  forwards: { reg: string; from: number; path: "EX/MEM" | "MEM/WB" }[];
+  control: { taken: boolean; predicted_taken: boolean; mispredict: boolean; target: number | null } | null;
+  flushed: boolean;
+  flushed_at?: number;
+}
+
+export interface PipelineView {
+  stages: Stage[];
+  cycle: number;
+  forwarding: boolean;
+  predictor: "not_taken" | "taken" | "1bit" | "2bit";
+  records: PipeRecord[];
+  table: { pc: number; state: number | null; target: number | null }[];
+  counters: PipelineCounters;
+}
+
+export interface MicroarchOptions {
+  forwarding?: boolean;
+  predictor?: PipelineView["predictor"];
 }
 
 export interface Hello {

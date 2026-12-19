@@ -1,0 +1,36 @@
+id = "u6-01-pipeline"
+order = 1
+isa = "rv32i"
+microarch = "pipe5"
+microarch_options = { forwarding = true, predictor = "not_taken" }
+title = { "zh-TW" = "管線：像洗衣店一樣重疊工作", en = "Pipelining: overlapping work like a laundry" }
+summary = { "zh-TW" = "IF、ID、EX、MEM、WB 五個階段，以及管線時序圖怎麼讀。", en = "The IF, ID, EX, MEM, WB stages and how to read a pipeline timing diagram." }
+program = "indep.asm"
+panels = ["pipeline", "registers", "datapath"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "watch"
+section = "watch"
+notes = [{ line = 3, section = "note-first" }, { line = 7, section = "note-last" }]
+
+[[steps]]
+type = "predict"
+section = "predict-cycles"
+answer = { stat = "cycles" }
+explain = "predict-cycles-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-cpi"
+choices = [
+  { "zh-TW" = "大約 5", en = "About 5" },
+  { "zh-TW" = "大約 1", en = "About 1" },
+  { "zh-TW" = "大約 0.2", en = "About 0.2" },
+  { "zh-TW" = "大約 2", en = "About 2" },
+]
+answer = 1
+explain = "quiz-cpi-explain"

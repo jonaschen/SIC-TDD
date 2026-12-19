@@ -4,7 +4,7 @@ import { conditionCode } from "../sim/format";
 import { useStore as useSim } from "../store";
 import { judge, type Verdict } from "./answers";
 import { loadProgress, markDone, type Progress, saveCode, saveProgress } from "./progress";
-import { type Bundle, type CheckReport, isAssemblyAnswer, type Lesson, type Step } from "./types";
+import { type Bundle, type CheckReport, isAssemblyAnswer, isRunAnswer, type Lesson, type Step } from "./types";
 
 export type Mode = "course" | "sandbox";
 
@@ -105,6 +105,9 @@ export const useCourse = create<CourseState>((set, get) => {
       if (hasProgram(step)) await sim.init(); // the simulator may still be starting
       const isa = current.isa ?? "sic";
       if (useSim.getState().isa !== isa) await sim.setIsa(isa);
+      const microarch = current.microarch ?? "functional";
+      const options = step.microarchOptions ?? current.microarchOptions ?? {};
+      if (hasProgram(step) || useSim.getState().microarch.id !== microarch) await sim.setMicroarch(microarch, options);
       if (step.type === "watch" || step.type === "read" || step.type === "quiz") {
         if (step.program !== undefined && step.program !== useSim.getState().source) await sim.loadProgram(step.program);
       }
@@ -187,16 +190,27 @@ export const useCourse = create<CourseState>((set, get) => {
         return;
       }
       const fromAssembly = isAssemblyAnswer(step.answer);
-      if (!fromAssembly) await useSim.getState().step(); // execute the instruction the question is about
-      const { view, memory, assembly, load } = useSim.getState();
+      if (isRunAnswer(step.answer)) await useSim.getState().finish(); // the question is about the whole run
+      else if (!fromAssembly) await useSim.getState().step(); // execute the instruction the question is about
+      const { view, memory, assembly, load, hello } = useSim.getState();
+      const isaInfo = hello?.describe.isa as { memory: { word_size?: number; byteorder?: string } } | undefined;
+      const wordSize = isaInfo?.memory.word_size ?? 3;
+      const little = isaInfo?.memory.byteorder === "little";
       const actual = {
+        width: wordSize * 8,
+        stats: view?.stats as Record<string, number | null> | undefined,
         registers: view?.registers ?? {},
         cc: conditionCode(view?.registers.SW ?? 0),
         readWord: (symbol: string) => {
-          const symbolAddress = assembly?.symbols[symbol.toUpperCase()];
+          const symbolAddress = assembly?.symbols[symbol] ?? assembly?.symbols[symbol.toUpperCase()];
           if (symbolAddress === undefined) return null;
           const address = symbolAddress + (load?.offset ?? 0);
-          return (memory[address] << 16) | (memory[address + 1] << 8) | memory[address + 2];
+          let value = 0;
+          for (let i = 0; i < wordSize; i++) {
+            const byte = memory[address + (little ? wordSize - 1 - i : i)];
+            value = value * 256 + byte;
+          }
+          return value;
         },
         symbols: assembly?.symbols,
         objectCode: Object.fromEntries((assembly?.listing ?? []).map((l) => [l.lineno, l.object_code])),

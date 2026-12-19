@@ -1,0 +1,49 @@
+id = "u7-02-predictors"
+order = 2
+isa = "rv32i"
+microarch = "pipe5"
+microarch_options = { forwarding = true, predictor = "1bit" }
+title = { "zh-TW" = "動態預測：1-bit 與 2-bit 預測器", en = "Dynamic prediction: 1-bit and 2-bit predictors" }
+summary = { "zh-TW" = "記住每個分支上次的結果，以及為什麼要用兩個位元。", en = "Remember what each branch did last time, and why two bits are better than one." }
+program = "nested.asm"
+panels = ["pipeline", "registers"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "watch"
+section = "watch-1bit"
+notes = [{ line = 6, section = "note-inner" }]
+
+[[steps]]
+type = "predict"
+section = "predict-1bit"
+answer = { stat = "mispredicts" }
+explain = "predict-1bit-explain"
+
+[[steps]]
+type = "watch"
+section = "watch-2bit"
+microarch_options = { forwarding = true, predictor = "2bit" }
+notes = [{ line = 6, section = "note-counter" }]
+
+[[steps]]
+type = "predict"
+section = "predict-2bit"
+microarch_options = { forwarding = true, predictor = "2bit" }
+answer = { stat = "mispredicts" }
+explain = "predict-2bit-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-why"
+choices = [
+  { "zh-TW" = "兩個位元可以記住兩個目標位址", en = "Two bits remember two targets" },
+  { "zh-TW" = "要連續猜錯兩次才改變預測，迴圈結束時偶爾一次「不跳」不會讓下次進迴圈也猜錯", en = "The prediction changes only after two misses in a row, so one not-taken loop exit does not cause another miss on the next entry" },
+  { "zh-TW" = "2-bit 預測器不需要 BTB", en = "A 2-bit predictor needs no BTB" },
+  { "zh-TW" = "2-bit 預測器在 ID 就能解析分支", en = "A 2-bit predictor resolves branches in ID" },
+]
+answer = 1
+explain = "quiz-why-explain"

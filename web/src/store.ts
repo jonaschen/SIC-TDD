@@ -5,13 +5,27 @@ import { SimClient } from "./sim/client";
 import type { Radix } from "./sim/format";
 import { lineToAddress } from "./sim/lines";
 import { applyMemory, changedRegisters, writtenAddresses } from "./sim/memory";
-import type { AssemblyResult, Hello, LoadResult, View, Measurement } from "./sim/types";
+import type { AssemblyResult, Hello, LoadResult, View, Measurement, MicroarchOptions } from "./sim/types";
 
 const STORAGE_KEY = "cpusim.source";
 const ISA_KEY = "cpusim.isa";
 /** Each ISA keeps its own sandbox program. */
 const sourceKey = (isa: string) => (isa === "sic" ? STORAGE_KEY : `${STORAGE_KEY}.${isa}`);
 const sandboxIsa = () => localStorage.getItem(ISA_KEY) ?? "sic";
+const MICROARCH_KEY = "cpusim.microarch";
+interface MicroarchChoice {
+  id: string;
+  options: MicroarchOptions;
+}
+const sandboxMicroarch = (): MicroarchChoice => {
+  try {
+    return { id: "functional", options: {}, ...JSON.parse(localStorage.getItem(MICROARCH_KEY) ?? "{}") };
+  } catch {
+    return { id: "functional", options: {} };
+  }
+};
+const sameChoice = (a: MicroarchChoice, b: MicroarchChoice) =>
+  a.id === b.id && JSON.stringify(a.options) === JSON.stringify(b.options);
 const CHUNK = 20_000; // instructions per call when running at full speed
 
 export interface Status {
@@ -24,6 +38,7 @@ interface State {
   phase: "loading" | "ready" | "error";
   hello: Hello | null;
   isa: string; // ISA of the machine in the worker
+  microarch: MicroarchChoice; // microarchitecture (and its options) in the worker
   status: Status;
   lang: Lang;
   radix: Radix;
@@ -60,6 +75,10 @@ interface State {
   loadSandbox(): Promise<void>;
   /** Switch the machine to another ISA; `sandbox` also makes it the sandbox's ISA and loads its program. */
   setIsa(isa: string, sandbox?: boolean): Promise<void>;
+  /** Switch the microarchitecture; the loaded program is kept. `sandbox` remembers the choice. */
+  setMicroarch(id: string, options?: MicroarchOptions, sandbox?: boolean): Promise<void>;
+  /** Run the program to its end without animation (for predictions about the whole run). */
+  finish(): Promise<void>;
   /** Run until the PC reaches the instruction on `line` (no-op if already there). */
   runToLine(line: number): Promise<void>;
   check(source: string, spec: CheckSpec): Promise<CheckReport | null>;
@@ -127,6 +146,10 @@ export const useStore = create<State>((set, get) => {
         const switched = await client.setIsa(get().isa);
         hello = switched.hello;
       }
+      if (get().microarch.id !== "functional") {
+        const switched = await client.setMicroarch(get().microarch.id, get().microarch.options);
+        hello = switched.hello;
+      }
       const examples = await client.examples();
       set({ hello, examples, phase: "ready", status: { key: "status.noProgram", tone: "info" } });
       if (get().source) await get().assemble();
@@ -148,6 +171,7 @@ export const useStore = create<State>((set, get) => {
     phase: "loading",
     hello: null,
     isa: sandboxIsa(),
+    microarch: sandboxMicroarch(),
     status: { key: "status.loading", tone: "info" },
     lang: initialLang(),
     radix: "hex",
@@ -187,9 +211,43 @@ export const useStore = create<State>((set, get) => {
     async loadSandbox() {
       await get().init();
       if (get().isa !== sandboxIsa()) await get().setIsa(sandboxIsa());
+      const choice = sandboxMicroarch();
+      if (!sameChoice(get().microarch, choice)) await get().setMicroarch(choice.id, choice.options);
       const saved = localStorage.getItem(sourceKey(get().isa));
       if (saved) await get().loadProgram(saved);
       else await get().loadExample("copy");
+    },
+
+    async setMicroarch(id, options = {}, sandbox = false) {
+      const choice = { id, options };
+      if (sandbox) localStorage.setItem(MICROARCH_KEY, JSON.stringify(choice));
+      const previous = get().microarch;
+      if (sameChoice(choice, previous) && client) return;
+      set({ microarch: choice }); // show the choice at once (controlled inputs); the worker follows
+      await get().init();
+      if (!client) return;
+      get().stop();
+      try {
+        const result = await client.setMicroarch(id, options);
+        set({ hello: result.hello, load: result.load ?? get().load });
+        applyView(result.view);
+      } catch (error) {
+        set({ microarch: previous });
+        fail(error);
+      }
+    },
+
+    async finish() {
+      if (!client || !get().assembly?.ok) return;
+      try {
+        for (let chunk = 0; chunk < 50; chunk++) {
+          const view = await client.run(CHUNK, false);
+          applyView(view);
+          if (view.halted || view.reason === "error" || view.reason === "breakpoint") break;
+        }
+      } catch (error) {
+        fail(error);
+      }
     },
 
     async setIsa(isa, sandbox = false) {

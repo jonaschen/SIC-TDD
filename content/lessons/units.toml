@@ -24,3 +24,13 @@ summary = { "zh-TW" = "新的暫存器、格式 1–4、nixbpe 位元、PC 相�
 id = "u5"
 title = { "zh-TW" = "U5 從 CISC 到 RISC：RISC-V RV32I", en = "U5 From CISC to RISC: RISC-V RV32I" }
 summary = { "zh-TW" = "32 個暫存器、load/store 架構、固定長度的指令格式，以及和 SIC 的並排對照。", en = "32 registers, the load/store architecture, fixed-length formats, and a side-by-side comparison with SIC." }
+
+[[units]]
+id = "u6"
+title = { "zh-TW" = "U6 管線化：資料危障與 forwarding", en = "U6 Pipelining: data hazards and forwarding" }
+summary = { "zh-TW" = "5 級管線、管線時序圖、RAW 危障、forwarding、load-use 停頓，以及把 SIC 放進管線。", en = "The 5-stage pipeline, timing diagrams, RAW hazards, forwarding, load-use stalls, and SIC in a pipeline." }
+
+[[units]]
+id = "u7"
+title = { "zh-TW" = "U7 控制危障與分支預測", en = "U7 Control hazards and branch prediction" }
+summary = { "zh-TW" = "分支的代價、預測不跳、BTB、1-bit 與 2-bit 預測器。", en = "The cost of branches, predict-not-taken, the BTB, 1-bit and 2-bit predictors." }

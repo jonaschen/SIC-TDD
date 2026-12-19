@@ -5,6 +5,7 @@ const SPEEDS = [1, 2, 5, 10, 30, 0]; // steps per second; 0 = max
 
 const ISA_NAMES: Record<string, string> = { sic: "SIC", sicxe: "SIC/XE", rv32i: "RISC-V RV32I" };
 const ISA_ORDER = ["sic", "sicxe", "rv32i"];
+const PREDICTORS = ["not_taken", "taken", "1bit", "2bit"] as const;
 
 /** `sandbox`: also offer the ISA and example program choosers (lessons decide those themselves). */
 export function Toolbar({ sandbox = true }: { sandbox?: boolean }) {
@@ -54,6 +55,26 @@ export function Toolbar({ sandbox = true }: { sandbox?: boolean }) {
           {[...(s.hello?.isas ?? ["sic"])].sort((a, b) => ISA_ORDER.indexOf(a) - ISA_ORDER.indexOf(b)).map((id) => <option key={id} value={id}>{ISA_NAMES[id] ?? id}</option>)}
         </select>
       </label>}
+      {sandbox && <label className="speed">
+        {t("toolbar.microarch")}
+        <select value={s.microarch.id} disabled={!ready || busy} data-testid="microarch"
+          onChange={(e) => s.setMicroarch(e.target.value, e.target.value === "pipe5" ? { forwarding: true, predictor: "not_taken" } : {}, true)}>
+          <option value="functional">{t("microarch.functional")}</option>
+          <option value="pipe5">{t("microarch.pipe5")}</option>
+        </select>
+      </label>}
+      {sandbox && s.microarch.id === "pipe5" && <>
+        <label className="check">
+          <input type="checkbox" checked={s.microarch.options.forwarding ?? true} disabled={!ready || busy} data-testid="forwarding"
+            onChange={(e) => s.setMicroarch("pipe5", { ...s.microarch.options, forwarding: e.target.checked }, true)} />
+          {t("pipeline.forwarding")}
+        </label>
+        <select value={s.microarch.options.predictor ?? "not_taken"} disabled={!ready || busy} data-testid="predictor"
+          aria-label={t("pipeline.predictor")}
+          onChange={(e) => s.setMicroarch("pipe5", { ...s.microarch.options, predictor: e.target.value as (typeof PREDICTORS)[number] }, true)}>
+          {PREDICTORS.map((p) => <option key={p} value={p}>{t(`predictor.${p}`)}</option>)}
+        </select>
+      </>}
       {sandbox && <label className="speed">
         {t("toolbar.example")}
         <select value="" onChange={(e) => e.target.value && s.loadExample(e.target.value)} disabled={!ready || busy}

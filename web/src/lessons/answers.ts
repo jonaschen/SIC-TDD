@@ -1,7 +1,6 @@
 // Parsing and checking answers to "predict" steps.
 import type { PredictAnswer } from "./types";
 
-const MASK = 0xffffff;
 
 /**
  * Parse a numeric answer. Decimal by default; hexadecimal when the format is
@@ -36,6 +35,8 @@ export interface Actual {
   symbols?: Record<string, number>; // from the assembly
   objectCode?: Record<number, string>; // line -> hex
   programLength?: number;
+  stats?: Record<string, number | null | undefined>; // after running to the end
+  width?: number; // register width in bits (24 for SIC, 32 for RISC-V)
 }
 
 const normaliseHex = (text: string) => text.replace(/[\s_^]/g, "").replace(/^0x/i, "").toUpperCase();
@@ -56,21 +57,31 @@ export function judge(answer: PredictAnswer, input: string, actual: Actual): Ver
     const guess = normaliseHex(input);
     return { valid: /^[0-9A-F]+$/.test(guess), correct: guess === expected, expected };
   }
+  if (answer.stat !== undefined) {
+    const value = actual.stats?.[answer.stat] ?? 0;
+    const guess = parseNumber(input, answer.format ?? "dec");
+    return { valid: guess !== null, correct: guess === value, expected: String(value) };
+  }
   if (answer.symbol_address !== undefined || answer.program_length) {
     const value = answer.program_length ? actual.programLength : (actual.symbols?.[answer.symbol_address!] ?? actual.symbols?.[answer.symbol_address!.toUpperCase()]);
     const format = answer.format ?? "hex";
     const guess = parseNumber(input, format);
-    const expected = formatExpected(value ?? 0, format);
+    const expected = formatExpected(value ?? 0, format, 32);
     return { valid: guess !== null, correct: guess === value, expected };
   }
   const value = answer.register !== undefined ? actual.registers[answer.register] : actual.readWord(answer.symbol!);
-  const expected = formatExpected(value ?? 0, answer.format ?? "dec");
+  const width = actual.width ?? 24;
+  const expected = formatExpected(value ?? 0, answer.format ?? "dec", width);
   const guess = parseNumber(input, answer.format ?? "dec");
   if (guess === null) return { valid: false, correct: false, expected };
-  return { valid: true, correct: ((guess & MASK) >>> 0) === (((value ?? 0) & MASK) >>> 0), expected };
+  return { valid: true, correct: truncate(guess, width) === truncate(value ?? 0, width), expected };
 }
 
-function formatExpected(value: number, format: "dec" | "hex"): string {
-  if (format === "hex") return value.toString(16).toUpperCase();
-  return String(value >= 0x800000 ? value - 0x1000000 : value);
+/** The value as an unsigned number of `width` bits (negative inputs wrap like the hardware). */
+const truncate = (value: number, width: number) => ((value % 2 ** width) + 2 ** width) % 2 ** width;
+
+function formatExpected(value: number, format: "dec" | "hex", width: number): string {
+  const unsigned = truncate(value, width);
+  if (format === "hex") return unsigned.toString(16).toUpperCase();
+  return String(unsigned >= 2 ** (width - 1) ? unsigned - 2 ** width : unsigned);
 }

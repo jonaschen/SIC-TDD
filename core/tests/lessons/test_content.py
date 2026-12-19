@@ -8,9 +8,11 @@ from pathlib import Path
 
 import pytest
 
+from cpusim import webmachine
 from cpusim.isa import get_isa
 from cpusim.lessons.checks import grade
 from cpusim.lessons.content import load_units, referenced_sections
+from cpusim.session import Session
 
 ROOT = Path(__file__).resolve().parents[3] / "content" / "lessons"
 STEP_TYPES = {"read", "watch", "predict", "quiz", "exercise", "compare"}
@@ -63,9 +65,15 @@ def test_lesson(lesson):
                 assert note["line"] in lines, f"{where}: note on a non-instruction line"
         if step["type"] == "predict":
             answer = step["answer"]
-            kinds = answer.keys() & {"register", "symbol", "cc", *ASSEMBLY_ANSWERS}
+            kinds = answer.keys() & {"register", "symbol", "cc", "stat", *ASSEMBLY_ANSWERS}
             assert len(kinds) == 1, where
-            if kinds <= {"register", "symbol", "cc"}:
+            if kinds == {"stat"}:  # answered after running the whole program on the lesson's model
+                options = {**meta.get("microarch_options", {}), **step.get("microarch_options", {})}
+                session = Session(isa=isa, microarch=meta.get("microarch", "functional"), **options)
+                webmachine.prepare(session, assemble(lesson.program(program)).object_code)
+                assert session.run(max_steps=100_000).reason == "halted", where
+                assert answer["stat"] in session.microarch.stats(), where
+            elif kinds <= {"register", "symbol", "cc"}:
                 assert step["stop_at_line"] in lines, f"{where}: stop_at_line is not an instruction"
             else:  # answered from the assembly: the referenced thing must exist
                 result = assemble(lesson.program(program))

@@ -1,5 +1,6 @@
 // Shape of public/lessons.json, produced by scripts/lessons.mjs.
 import type { Lang } from "../i18n";
+import type { MicroarchOptions } from "../sim/types";
 import type { Datapath } from "../viz/datapath";
 
 export type Localized = Partial<Record<Lang, string>>;
@@ -13,10 +14,14 @@ export interface PredictAnswer {
   symbol_address?: string;
   object_code_line?: number;
   program_length?: boolean;
+  // Answered after running the whole program (pipeline lessons):
+  stat?: "cycles" | "retired" | "stall_cycles" | "forwards" | "mispredicts" | "flushed";
   format?: "dec" | "hex";
 }
 
 /** True if the answer comes from the assembly rather than from executing. */
+export const isRunAnswer = (a: PredictAnswer) => a.stat !== undefined;
+
 export const isAssemblyAnswer = (a: PredictAnswer) =>
   a.symbol_address !== undefined || a.object_code_line !== undefined || !!a.program_length;
 
@@ -25,13 +30,16 @@ export interface CheckSpec {
   runs: { setup?: unknown[]; input?: string; max_steps?: number; checks: Record<string, unknown>[] }[];
 }
 
-export type Step =
+type StepBody =
   | { type: "read"; text: Localized; program?: string }
   | { type: "watch"; text: Localized; program: string; notes: { line: number; text: Localized }[] }
   | { type: "predict"; text: Localized; program: string; stopAtLine?: number; answer: PredictAnswer; explain?: Localized }
   | { type: "quiz"; text: Localized; choices: Localized[]; answer: number; explain?: Localized; program?: string }
   | { type: "exercise"; text: Localized; starter: string; spec: CheckSpec; hints: Localized[] }
   | { type: "compare"; text: Localized; programs: CompareProgram[] };
+
+/** Every step may switch the microarchitecture options (e.g. forwarding off for one step). */
+export type Step = StepBody & { microarchOptions?: MicroarchOptions };
 
 /** One side of a side-by-side comparison. */
 export interface CompareProgram {
@@ -41,13 +49,15 @@ export interface CompareProgram {
   input?: string;
 }
 
-export type PanelId = "registers" | "memory" | "console" | "assembler" | "datapath" | "process" | "loader" | "ea";
+export type PanelId = "registers" | "memory" | "console" | "assembler" | "datapath" | "process" | "loader" | "ea" | "pipeline";
 
 export interface Lesson {
   id: string;
   title: Localized;
   summary: Localized;
-  isa?: string; // "sic" (default) or "sicxe"
+  isa?: string; // "sic" (default), "sicxe" or "rv32i"
+  microarch?: string; // "functional" (default) or "pipe5"
+  microarchOptions?: MicroarchOptions;
   panels: PanelId[] | null;
   steps: Step[];
 }

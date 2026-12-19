@@ -5,6 +5,7 @@ import { ConsolePanel } from "./components/ConsolePanel";
 import { CourseHome } from "./components/CourseHome";
 import { DatapathView } from "./components/DatapathView";
 import { EAView } from "./components/EAView";
+import { PipelineView } from "./components/PipelineView";
 import { Editor } from "./components/Editor";
 import { LessonPane } from "./components/LessonPane";
 import { LoaderView } from "./components/LoaderView";
@@ -20,7 +21,7 @@ import { addressToLine } from "./sim/lines";
 import { useStore } from "./store";
 
 const DEFAULT_PANELS: PanelId[] = ["registers", "console", "memory", "assembler"];
-const PANEL_ORDER: PanelId[] = ["datapath", "ea", "registers", "console", "process", "loader", "memory", "assembler"];
+const PANEL_ORDER: PanelId[] = ["pipeline", "datapath", "ea", "registers", "console", "process", "loader", "memory", "assembler"];
 
 const PANELS: Record<PanelId, () => ReactNode> = {
   registers: () => <Registers key="registers" />,
@@ -31,6 +32,7 @@ const PANELS: Record<PanelId, () => ReactNode> = {
   process: () => <AssemblyProcessView key="process" />,
   loader: () => <LoaderView key="loader" />,
   ea: () => <EAView key="ea" />,
+  pipeline: () => <PipelineView key="pipeline" />,
 };
 
 export function App() {
@@ -125,6 +127,7 @@ export function App() {
               { key: "memory", label: t("panel.memory"), render: PANELS.memory },
               { key: "datapath", label: t("panel.datapath"), render: PANELS.datapath },
               { key: "ea", label: t("panel.ea"), render: PANELS.ea },
+              { key: "pipeline", label: t("panel.pipeline"), render: PANELS.pipeline },
             ]} />
             <PanelSwitch id="bottom" options={[
               { key: "assembler", label: t("panel.assembler"), render: PANELS.assembler },
