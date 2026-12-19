@@ -6,10 +6,11 @@ from ..common.trace import Trace
 from ..isa.base import ISA, MachineState
 from .base import Microarch, StepResult
 from .functional import FunctionalModel
+from .pipeline import PipelineModel
 
 MicroarchFactory = Callable[[ISA, MachineState, Trace], Microarch]
 
-_REGISTRY: dict[str, MicroarchFactory] = {"functional": FunctionalModel}
+_REGISTRY: dict[str, MicroarchFactory] = {"functional": FunctionalModel, "pipe5": PipelineModel}
 
 
 def register_microarch(microarch_id: str, factory: MicroarchFactory) -> None:
@@ -32,6 +33,7 @@ def available_microarchs() -> list[str]:
 __all__ = [
     "FunctionalModel",
     "Microarch",
+    "PipelineModel",
     "StepResult",
     "available_microarchs",
     "get_microarch",

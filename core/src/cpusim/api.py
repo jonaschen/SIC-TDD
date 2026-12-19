@@ -36,8 +36,10 @@ class Api:
     def __init__(self, isa: str = "sic", microarch: str = "functional"):
         self._new_session(isa, microarch)
 
-    def _new_session(self, isa: str, microarch: str) -> None:
-        self.session = Session(isa=isa, microarch=microarch)
+    def _new_session(
+        self, isa: str, microarch: str, options: dict[str, Any] | None = None
+    ) -> None:
+        self.session = Session(isa=isa, microarch=microarch, **(options or {}))
         self._object_code: str | None = None
         self._input_text = ""
         self._load_address: int | None = None
@@ -68,6 +70,7 @@ class Api:
         return {
             "hello": self.hello,
             "set_isa": self.set_isa,
+            "set_microarch": self.set_microarch,
             "compare": self.compare,
             "assemble": self.assemble,
             "load": self.load,
@@ -100,8 +103,25 @@ class Api:
         if isa not in available_isas():
             raise ValueError(f"Unknown ISA {isa!r}")
         if isa != self.session.isa_id:
-            self._new_session(isa, self.session.microarch_id)
+            self._new_session(isa, self.session.microarch_id, self.session.microarch_options)
         return {"hello": self.hello(), "view": self._view(full=True)}
+
+    def set_microarch(
+        self, microarch: str, options: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """
+        Switch the microarchitecture (e.g. ``pipe5`` with ``forwarding`` and
+        ``predictor`` options). The loaded program is kept and restarted.
+        """
+        if microarch not in available_microarchs():
+            raise ValueError(f"Unknown microarchitecture {microarch!r}")
+        program = (self._object_code, self._input_text, self._load_address)
+        breakpoints = self.session.breakpoints
+        self._new_session(self.session.isa_id, microarch, options)
+        self._object_code, self._input_text, self._load_address = program
+        self.session.breakpoints = breakpoints
+        load = self._reload() if self._object_code else None
+        return {"hello": self.hello(), "load": load, "view": self._view(full=True)}
 
     def assemble(self, source: str, load_address: int | None = None) -> dict[str, Any]:
         """
@@ -221,6 +241,9 @@ class Api:
             "breakpoints": sorted(session.breakpoints),
             "next": session.isa.explain(session.state, session.state.pc),
         }
+        pipeline = getattr(session.microarch, "view", None)
+        if pipeline is not None:
+            view["pipeline"] = pipeline()
         size = session.memory.SIZE
         if full or len(self._shadow) != size:
             memory = session.read_memory(0, size)

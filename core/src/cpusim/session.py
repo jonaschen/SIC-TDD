@@ -23,9 +23,10 @@ class RunResult:
 
 
 class Session:
-    def __init__(self, isa: str = "sic", microarch: str = "functional"):
+    def __init__(self, isa: str = "sic", microarch: str = "functional", **microarch_options: Any):
         self.isa_id = isa
         self.microarch_id = microarch
+        self.microarch_options = microarch_options
         self.breakpoints: set[int] = set()
         self._build()
 
@@ -34,7 +35,9 @@ class Session:
         self.state = self.isa.create_state()
         self.trace = Trace()
         self.state.attach_trace(self.trace)
-        self.microarch = get_microarch(self.microarch_id)(self.isa, self.state, self.trace)
+        self.microarch = get_microarch(self.microarch_id)(
+            self.isa, self.state, self.trace, **self.microarch_options
+        )
 
     # --- Convenient access to the machine state ---
 

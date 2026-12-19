@@ -28,7 +28,9 @@ class Microarch(ABC):
     id: str
     name: str
 
-    def __init__(self, isa: ISA, state: MachineState, trace: Trace):
+    def __init__(self, isa: ISA, state: MachineState, trace: Trace, **options: Any):
+        if options:
+            raise TypeError(f"{type(self).__name__} has no options {sorted(options)}")
         self.isa = isa
         self.state = state
         self.trace = trace

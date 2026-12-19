@@ -92,6 +92,10 @@ class Trace:
             reverted.append(record)
         return reverted
 
+    def last(self) -> StepRecord | None:
+        """The most recently committed step (microarchitectures add timing data to it)."""
+        return self._history[-1] if self._history else None
+
     def clear(self) -> None:
         self._history.clear()
         self._pending.clear()

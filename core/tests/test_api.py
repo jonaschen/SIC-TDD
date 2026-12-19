@@ -185,3 +185,18 @@ def test_switching_to_rv32i(api):
     assert view["next"]["mnemonic"] == "addi" and view["next"]["rv_format"] == "I"
     view = ok(api, "run", max_steps=1000)
     assert view["registers"]["a0"] == 55
+
+
+def test_switching_to_the_pipeline_keeps_the_program(api):
+    ok(api, "set_isa", isa="rv32i")
+    ok(api, "assemble", source=ok(api, "example", name="sum"))
+    result = ok(api, "set_microarch", microarch="pipe5", options={"forwarding": False, "predictor": "2bit"})
+    assert result["hello"]["describe"]["microarch"]["id"] == "pipe5"
+    view = ok(api, "run", max_steps=1000)
+    assert view["output"] == "55" and view["pipeline"]["predictor"] == "2bit"
+    assert view["stats"]["cycles"] > view["stats"]["retired"]
+    retired = [r for r in view["pipeline"]["records"] if not r["flushed"]]
+    assert retired[-1]["cycles"]["WB"] == view["stats"]["cycles"]
+    ok(api, "set_isa", isa="sic")  # options survive an ISA switch
+    assert ok(api, "view")["pipeline"]["forwarding"] is False
+    assert not call(api, "set_microarch", microarch="ooo")["ok"]
