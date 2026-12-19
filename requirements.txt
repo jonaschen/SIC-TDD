@@ -1,2 +1,3 @@
-# No external dependencies are required.
-# This project uses only the Python Standard Library.
+# The simulator core has no runtime dependencies (Python standard library only).
+# Development tools are declared in core/pyproject.toml:
+#   pip install -e "core[dev]"

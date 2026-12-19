@@ -1,6 +1,6 @@
 # 視覺化 CPU 自學平台 — 整體規劃與設計
 
-> 狀態：草案 v0.1（2026-12-19）
+> 狀態：v0.2（2026-12-19）— P0 已完成，介面以 `DESIGN.md` 描述的實作為準
 > 本文件規劃如何把現有的 SIC 模擬器演進為「以教學為目標、可擴充、涵蓋現代 CPU 設計概念」的瀏覽器視覺化自學軟體。
 > 確認後將取代 `ROADMAP.md` 的階段規劃；`DESIGN.md` 會在核心重構後同步更新。
 
@@ -136,10 +136,10 @@
 ```python
 class ISA(Protocol):
     id: str                                   # "sic" | "sicxe" | "rv32i"
-    def create_state(self) -> ArchState: ...  # 暫存器檔 + 記憶體大小等
-    def decode(self, mem: Memory, pc: int) -> DecodedInst: ...
-    def execute(self, inst: DecodedInst, st: ArchState, ctx: ExecContext) -> None: ...
-    def assembler(self) -> Assembler: ...
+    def create_state(self) -> MachineState: ...  # 暫存器檔 + 記憶體 + 裝置
+    def decode(self, state: MachineState, pc: int) -> DecodedInst: ...
+    def take_trap(self, state: MachineState, trap: Trap) -> None: ...
+    def execute(self, state: MachineState, inst: DecodedInst) -> None: ...  # 含 PC 更新，可丟出 Trap
     def disassemble(self, inst: DecodedInst) -> str: ...
     def describe(self) -> ISADescriptor: ...  # 暫存器清單、指令格式、給 UI 的中繼資料
 
@@ -178,7 +178,7 @@ class Microarch(Protocol):
 #### (c) 事件與追蹤（Trace）
 
 ```python
-# 所有狀態變更都經由 ExecContext 進行，自動產生事件
+# 狀態元件（記憶體、暫存器檔、裝置）本身可被觀察：只要在 step 期間被修改就自動產生事件，指令語意無法繞過
 RegWrite(reg, old, new)      MemRead(addr, size, value)    MemWrite(addr, size, old, new)
 Fetch(pc, raw)               Decode(inst)                  StageOccupancy(cycle, {stage: inst_id})
 Stall(stage, reason, by)     Forward(src_stage, dst_stage, reg)   Flush(inst_ids, reason)
@@ -367,7 +367,7 @@ SIC-TDD/
 ### Phase 0 — 地基整理（核心重構）
 - 修正目前失敗的 `test_instruction_word_out_of_bounds`
 - 建立 `core/` 套件、`pyproject.toml`、ruff、GitHub Actions CI
-- 定義 `ISA`／`Microarch`／`ExecContext`／事件模型；把現有 SIC 程式碼遷移到新架構
+- 定義 `ISA`／`Microarch`／可觀察狀態與事件模型；把現有 SIC 程式碼遷移到新架構
 - 實作 trace 與 undo
 - **完成標準**：所有既有測試遷移後全綠；`Session` 可以載入程式、單步、倒退
 
