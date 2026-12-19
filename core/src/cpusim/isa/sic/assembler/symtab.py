@@ -9,8 +9,9 @@ class SymbolTable:
         Initializes an empty SYMTAB.
         """
         self._symbols = {}
+        self._absolute: set[str] = set()  # symbols defined by EQU as constants
 
-    def add_symbol(self, label: str, address: int):
+    def add_symbol(self, label: str, address: int, absolute: bool = False):
         """
         Adds a new symbol and its address to the table.
 
@@ -25,6 +26,12 @@ class SymbolTable:
         if label_upper in self._symbols:
             raise ValueError(f"Duplicate symbol found: {label}")
         self._symbols[label_upper] = address
+        if absolute:
+            self._absolute.add(label_upper)
+
+    def is_absolute(self, label: str) -> bool:
+        """True for a constant (``MAXLEN EQU 4096``), False for an address."""
+        return label.upper() in self._absolute
 
     def has_symbol(self, label: str) -> bool:
         """

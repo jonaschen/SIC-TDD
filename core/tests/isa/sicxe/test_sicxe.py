@@ -122,3 +122,28 @@ def test_disassembly():
              for pc in (0x0, 0x3, 0x6, 0x2A, 0x104E, 0x1049)]
     assert texts == ["STL    02D(PC)", "LDB    #02D(PC)", "+JSUB  01036", "J      @003(PC)",
                      "STCH   003(B),X", "COMPR  A,S"]
+
+
+FIG_2_10 = """HCOPY  000000001077
+T0000001D17202D69202D4B1010360320262900003320074B10105D3F2FEC032010
+T00001D130F20160100030F200D4B10105D3E2003454F46
+T0010361DB410B400B44075101000E32019332FFADB2013A00433200857C003B850
+T0010531D3B2FEA1340004F0000F1B410774000E32011332FFA53C003DF2008B850
+T001070073B2FEF4F000005
+M00000705
+M00001405
+M00002705
+E000000"""
+
+
+def test_beck_fig_2_9_literals_and_equ_match_fig_2_10():
+    from importlib.resources import files
+
+    source = (files("cpusim.isa.sicxe.examples") / "literals.asm").read_text()
+    result = assemble(source)
+    assert result.ok, result.errors
+    assert result.object_code == FIG_2_10
+    assert result.symbols["MAXLEN"] == 0x1000
+    session = xe(source, "LITERALS\\0\\0", load_address=0x8000)
+    session.run(max_steps=100_000)
+    assert webmachine.output_text(session) == "LITERALSEOF"

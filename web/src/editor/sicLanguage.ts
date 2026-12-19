@@ -9,7 +9,7 @@ const MNEMONICS = new Set(
     "LDB LDS LDT LDF STB STS STT STF ADDF SUBF MULF DIVF COMPF FIX FLOAT NORM ADDR SUBR MULR DIVR " +
     "COMPR SHIFTL SHIFTR RMO CLEAR TIXR STI SSK SIO HIO TIO").split(" "),
 );
-const DIRECTIVES = new Set(["START", "END", "BYTE", "WORD", "RESB", "RESW", "BASE", "NOBASE"]);
+const DIRECTIVES = new Set(["START", "END", "BYTE", "WORD", "RESB", "RESW", "BASE", "NOBASE", "EQU", "ORG", "LTORG"]);
 const NO_OPERAND = new Set(["RSUB"]); // anything after these is a comment
 
 interface LineState {
@@ -37,6 +37,7 @@ export const sicLanguage = StreamLanguage.define<LineState>({
       return "comment";
     }
     if (state.field === 2 && stream.match(/^[CX]'[^']*'?/i)) return "string";
+    if (state.field === 2 && stream.match(/^=(?:[CX]'[^']*'?|\d+)/i)) return "string"; // literal
     if (state.field === 2 && stream.match(/^[#@]/)) return "operator"; // immediate / indirect
     if (state.field === 1 && stream.match(/^\+(?=\S)/)) return "operator"; // format 4
     const word = stream.match(/^[^\s,]+/) as RegExpMatchArray | null;

@@ -82,7 +82,7 @@ describe("assembler replay", () => {
     expect(f.pass).toBe(2);
     expect(f.records).toEqual(["HP     00100000000C", "T001000060010064C0000"]);
     expect(f.currentRecord).toBe(1);
-    expect(f.code.get(2)).toBe("001006");
+    expect(f.code.get(1)).toBe("001006"); // keyed by statement index
     expect(frameAt(process, 99).records).toEqual(process.records);
   });
 });

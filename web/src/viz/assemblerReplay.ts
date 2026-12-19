@@ -44,7 +44,7 @@ export function frameAt(process: AssemblyProcess, k: number): AssemblerFrame {
   let current: number | null = null;
   for (let i = 0; i <= index; i++) {
     const step = process.pass2[i];
-    if (step.code) code.set(step.line, step.code);
+    if (step.code) code.set(i, step.code); // by statement index: literal-pool entries share a line
     let offset = 0;
     for (const [record, bytes] of step.pieces) {
       data[record] += step.code.slice(offset * 2, (offset + bytes) * 2);

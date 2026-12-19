@@ -54,10 +54,6 @@ class XEPassTwo(PassTwo):
         self.base = None
         return super().run(symtab, pass_one, errors)
 
-    def _modification(self, line: SourceLine, mnemonic: str) -> str | None:
-        record, self._pending_m = self._pending_m, None
-        return record
-
     def _encode(self, line: SourceLine, mnemonic: str, symtab: SymbolTable) -> bytes:
         self._pending_m = None
         if mnemonic in ("BASE", "NOBASE"):
@@ -106,16 +102,11 @@ class XEPassTwo(PassTwo):
     # --- Formats 3 and 4 ---
 
     def _value(self, line: SourceLine, text: str | None, symtab: SymbolTable) -> tuple[int, bool]:
-        """(value, is_address): a decimal constant, ``*`` or a symbol."""
+        """(value, is_address): a literal, or an expression of constants, symbols and ``*``."""
         if not text:
             raise AssemblyError(line.lineno, "Missing operand")
-        if text.isdigit():
-            return int(text), False
-        if text == "*":
-            return line.address, True
-        if symtab.has_symbol(text):
-            return symtab.get_address(text), True
-        raise AssemblyError(line.lineno, f"Undefined symbol: {text}")
+        value = self.value(line, text, symtab)
+        return value.value, value.is_address
 
     def _format34(self, line, name, opcode, extended, symtab) -> bytes:
         if name in NO_OPERAND:

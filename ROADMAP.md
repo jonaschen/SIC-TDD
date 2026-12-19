@@ -86,9 +86,10 @@ The phases, scope and exit criteria are defined in
 
 ## Next session (P5 polish, then P6)
 
-- Datapath diagram for `sicxe-functional` (currently "no diagram yet"); `+3` adder is SIC-specific
-- Assembler-process panel for XE (works, but no BASE / format hints); EQU, literals (`=C'EOF'`, LTORG), ORG, program blocks and control sections are not implemented yet
-- Memory view / loader show 4-digit addresses; use 5 digits for 1 MB memory
+- ✅ `sicxe-functional` datapath, 5-digit addresses, EQU / ORG / expressions / literals + LTORG (Beck Fig. 2.10 golden)
+- Lesson U4-04 on EQU and literals (draft programs were removed, to be rewritten)
+- Listing shows the comment after no-operand statements (RSUB, LTORG) as an operand: cosmetic
+- Program blocks (USE) and control sections (CSECT, EXTDEF/EXTREF) are not implemented yet
 - English text for lessons; review U4 wording with a student
 - Traced speed dropped to ~66k instr/s (generic addressing); optimise the SIC fast path if needed
 - Then P6: RISC-V RV32I + side-by-side comparison

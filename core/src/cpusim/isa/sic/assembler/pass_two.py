@@ -3,15 +3,17 @@ Pass Two of the SIC assembler: object code, listing and the object program
 (H / T / M / E records, in the column format read by ``cpusim.isa.sic.Loader``).
 
 A program that starts at address 0 is treated as relocatable: every instruction
-whose operand is an address gets an M record, so the loader can move it.
+or WORD whose operand is an address (a relative value) gets an M record, so the
+loader can move it. Constants (``EQU`` absolute values, numbers) are not relocated.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .expressions import ExpressionError, Value, evaluate
 from .optab import OpcodeTable
-from .pass_one import AssemblyError, PassOneResult, SourceLine
+from .pass_one import AssemblyError, PassOneResult, SourceLine, literal_key
 from .symtab import SymbolTable
 
 MAX_TEXT_BYTES = 30  # a T record holds at most 30 bytes (60 hex digits)
@@ -92,7 +94,7 @@ class PassTwoStep:
 
 @dataclass
 class PassTwoResult:
-    code: dict[int, bytes]
+    code: dict[int, bytes]  # statement index (in PassOneResult.lines) -> object code
     object_program: str
     steps: list[PassTwoStep]
     relocatable: bool
@@ -103,6 +105,7 @@ class PassTwo:
         self.optab = optab or OpcodeTable()
         self.relocatable = False
         self._pending_m: str | None = None  # M record requested by the statement just encoded
+        self.literals: dict[str, int] = {}
 
     def run(
         self, symtab: SymbolTable, pass_one: PassOneResult, errors: list[AssemblyError]
@@ -116,8 +119,9 @@ class PassTwo:
         modifications: list[str] = []
         writer = TextRecordWriter()
         relocatable = self.relocatable = pass_one.start_address == 0
+        self.literals = pass_one.literals
 
-        for line in pass_one.lines:
+        for index, line in enumerate(pass_one.lines):
             mnemonic = (line.mnemonic or "").upper()
             step = PassTwoStep(line.lineno, "")
             steps.append(step)
@@ -128,7 +132,7 @@ class PassTwo:
                 step.error = e.message
                 continue
             if data:
-                code[line.lineno] = data
+                code[index] = data
                 step.code = data.hex().upper()
                 step.pieces = writer.add_unit(line.address, data)
                 step.modification = self._modification(line, mnemonic)
@@ -154,33 +158,33 @@ class PassTwo:
 
     def _modification(self, line: SourceLine, mnemonic: str) -> str | None:
         """
-        The M record for this statement, if the loader must relocate it. In a
-        relocatable SIC program that is every instruction's 16-bit address
-        field (the 4 half-bytes after the opcode), and every WORD holding an address.
+        The M record for this statement, if the loader must relocate it: in a
+        relocatable SIC program, an instruction whose 15-bit address field holds
+        an address (the 4 half-bytes after the opcode), or a WORD holding one.
         """
         record, self._pending_m = self._pending_m, None
-        if record:
-            return record
-        if self.relocatable and self.optab.is_mnemonic(mnemonic) and mnemonic not in NO_OPERAND:
-            return f"M{line.address + 1:06X}04"
-        return None
+        return record
 
     def _encode(self, line: SourceLine, mnemonic: str, symtab: SymbolTable) -> bytes:
         operand = line.operand
+        self._pending_m = None
         try:
             if self.optab.is_mnemonic(mnemonic):
                 opcode = self.optab.get_opcode(mnemonic)
-                address, indexed = self._address(line, operand, symtab, mnemonic)
+                address, indexed, relative = self._address(line, operand, symtab, mnemonic)
+                if relative and self.relocatable:
+                    self._pending_m = f"M{line.address + 1:06X}04"
                 word = (opcode << 16) | (0x8000 if indexed else 0) | address
                 return word.to_bytes(3, "big")
             if mnemonic == "BYTE":
                 return encode_byte_operand(operand or "")
             if mnemonic == "WORD":
-                if operand and not operand.lstrip("-").isdigit() and symtab.has_symbol(operand):
-                    # The address of a symbol (a pointer); relocated like any other address.
-                    if self.relocatable:
+                if operand and not operand.lstrip("-").isdigit():
+                    # An expression: a pointer (relocated like any address) or a computed constant.
+                    value = self.value(line, operand, symtab)
+                    if value.is_address and self.relocatable:
                         self._pending_m = f"M{line.address:06X}06"
-                    return symtab.get_address(operand).to_bytes(3, "big")
+                    return encode_word_operand(str(value.value))
                 return encode_word_operand(operand or "")
         except AssemblyError:
             raise
@@ -188,23 +192,30 @@ class PassTwo:
             raise AssemblyError(line.lineno, str(e)) from None
         return b""
 
-    @staticmethod
+    def value(self, line: SourceLine, text: str, symtab: SymbolTable) -> Value:
+        """An operand's value: a literal (its address in the pool) or an expression."""
+        key = literal_key(text)
+        if key is not None:
+            if key not in self.literals:
+                raise AssemblyError(line.lineno, f"Unknown literal: {text}")
+            return Value(self.literals[key], 1)
+        try:
+            return evaluate(text, symtab, line.address)
+        except ExpressionError as e:
+            raise AssemblyError(line.lineno, str(e)) from None
+
     def _address(
-        line: SourceLine, operand: str | None, symtab: SymbolTable, mnemonic: str
-    ) -> tuple[int, bool]:
+        self, line: SourceLine, operand: str | None, symtab: SymbolTable, mnemonic: str
+    ) -> tuple[int, bool, bool]:
+        """(address, indexed, relative) of a SIC instruction's operand."""
         if mnemonic in NO_OPERAND:
-            return 0, False  # anything after the mnemonic is a comment
+            return 0, False, False  # anything after the mnemonic is a comment
         if operand is None:
             raise AssemblyError(line.lineno, f"{mnemonic} requires an operand")
-        symbol, indexed = operand, False
+        text, indexed = operand, False
         if operand.upper().endswith(",X"):
-            symbol, indexed = operand[:-2], True
-        if symbol == "*":
-            address = line.address
-        elif symtab.has_symbol(symbol):
-            address = symtab.get_address(symbol)
-        else:
-            raise AssemblyError(line.lineno, f"Undefined symbol: {symbol}")
-        if address > 0x7FFF:
-            raise AssemblyError(line.lineno, f"Address {address:X} does not fit in 15 bits")
-        return address, indexed
+            text, indexed = operand[:-2], True
+        value = self.value(line, text, symtab)
+        if not 0 <= value.value <= 0x7FFF:
+            raise AssemblyError(line.lineno, f"Address {value.value:X} does not fit in 15 bits")
+        return value.value, indexed, value.is_address

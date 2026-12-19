@@ -8,6 +8,7 @@ from .directive_handlers import (
     ReswDirectiveHandler,
     WordDirectiveHandler,
 )
+from .expressions import ExpressionError, evaluate
 from .optab import OpcodeTable
 from .parser import LineParser
 from .symtab import SymbolTable
@@ -34,6 +35,7 @@ class SourceLine:
     address: int  # LOCCTR value at this statement
     size: int = 0  # bytes this statement occupies
     symbol_added: bool = False  # whether Pass 1 added the label to SYMTAB
+    literal: str | None = None  # for a literal-pool entry: the literal, e.g. "=C'EOF'"
 
 
 @dataclass
@@ -44,6 +46,25 @@ class PassOneResult:
     program_name: str = ""
     lines: list[SourceLine] = field(default_factory=list)
     end_operand: str | None = None
+    literals: dict[str, int] = field(default_factory=dict)  # LITTAB: literal -> address
+
+
+def literal_key(operand: str) -> str | None:
+    """The LITTAB key of a literal operand (``=C'EOF'``, ``=X'05'``, ``=3``), or None."""
+    if not operand.startswith("="):
+        return None
+    body = operand[1:]
+    if body[:2].upper() == "X'":
+        return "=" + body.upper()
+    if body[:2].upper() == "C'":
+        return "=C" + body[1:]
+    return operand
+
+
+def literal_constant(key: str) -> tuple[str, str]:
+    """The constant a literal stands for: ``("BYTE", "C'EOF'")`` or ``("WORD", "3")``."""
+    body = key[1:]
+    return ("BYTE", body) if body[:2].upper() in ("C'", "X'") else ("WORD", body)
 
 
 class PassOne:
@@ -117,13 +138,80 @@ class PassOne:
         result.start_address = locctr
         result.execution_start_address = locctr
 
+        pool: list[str] = []  # literals waiting for LTORG or END
+        saved_locctr: int | None = None  # LOCCTR before ORG moved it
+        highest = locctr
+
+        def place_literals(lineno: int) -> None:
+            nonlocal locctr
+            for key in pool:
+                directive, constant = literal_constant(key)
+                line = SourceLine(
+                    lineno, f"*        {key}", "*", directive, constant, locctr, literal=key
+                )
+                try:
+                    line.size = self.directive_handlers[directive].handle(constant)
+                except ValueError as e:
+                    fail(lineno, f"Invalid literal {key}: {e}")
+                result.literals[key] = locctr
+                result.lines.append(line)
+                locctr += line.size
+            pool.clear()
+
         for lineno, text in statements:
             label, mnemonic, operand = self.parser.parse(text)
             line = SourceLine(lineno, text, label, mnemonic, operand, locctr)
             result.lines.append(line)
+            upper = (mnemonic or "").upper()
+
+            key = literal_key((operand or "").lstrip("+"))
+            if key and key not in pool and key not in result.literals:
+                pool.append(key)
+
+            if upper == "EQU":
+                if not label:
+                    fail(lineno, "EQU needs a label")
+                    continue
+                try:
+                    value = evaluate(operand or "", symtab, locctr)
+                except ExpressionError as e:
+                    fail(lineno, f"EQU {operand}: {e} (symbols must be defined before EQU)")
+                    continue
+                if symtab.has_symbol(label):
+                    fail(lineno, f"Duplicate symbol found: {label}")
+                else:
+                    symtab.add_symbol(label, value.value, absolute=not value.is_address)
+                    line.symbol_added = True
+                continue
+
+            if upper == "ORG":
+                if operand:
+                    try:
+                        value = evaluate(operand, symtab, locctr)
+                    except ExpressionError as e:
+                        fail(lineno, f"ORG {operand}: {e}")
+                        continue
+                    if saved_locctr is None:
+                        saved_locctr = locctr
+                    locctr = value.value
+                elif saved_locctr is not None:
+                    locctr, saved_locctr = saved_locctr, None
+                else:
+                    fail(lineno, "ORG without an operand must follow an ORG with one")
+                if label:
+                    fail(lineno, "ORG cannot have a label")
+                highest = max(highest, locctr)
+                continue
+
+            if upper == "LTORG":
+                place_literals(lineno)
+                highest = max(highest, locctr)
+                continue
 
             if mnemonic == "END":
                 result.end_operand = operand
+                place_literals(lineno)
+                highest = max(highest, locctr)
                 if operand:
                     if symtab.has_symbol(operand):
                         result.execution_start_address = symtab.get_address(operand)
@@ -156,6 +244,10 @@ class PassOne:
             else:
                 fail(lineno, f"Invalid operation code: {mnemonic}")
             locctr += line.size
+            highest = max(highest, locctr)
+        else:
+            place_literals(statements[-1][0] if statements else 0)  # no END
+            highest = max(highest, locctr)
 
-        result.program_length = locctr - result.start_address
+        result.program_length = highest - result.start_address
         return symtab, result

@@ -97,7 +97,7 @@ def assemble_with(source: str, first: PassOne, second: PassTwo) -> AssemblyResul
     symtab, pass_one = first.run(source.splitlines(), errors=errors)
     two = second.run(symtab, pass_one, errors)
 
-    listing = [_listing_line(line, two.code.get(line.lineno, b"")) for line in pass_one.lines]
+    listing = [_listing_line(line, two.code.get(i, b"")) for i, line in enumerate(pass_one.lines)]
     errors.sort(key=lambda e: e.line)
     return AssemblyResult(
         object_code="" if errors else two.object_program,
@@ -118,8 +118,8 @@ def _listing_line(line: SourceLine, data: bytes) -> ListingLine:
         lineno=line.lineno,
         address=line.address,
         label=line.label,
-        mnemonic=line.mnemonic,
-        operand=line.operand,
+        mnemonic=None if line.literal else line.mnemonic,
+        operand=line.literal or line.operand,
         object_code=data.hex().upper(),
         source=line.text,
         symbol_added=line.symbol_added,

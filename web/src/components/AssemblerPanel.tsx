@@ -41,8 +41,8 @@ export function AssemblerPanel() {
         {assembly && current === "listing" && (
           <table className="listing">
             <tbody>
-              {assembly.listing.map((line) => (
-                <tr key={line.lineno}>
+              {assembly.listing.map((line, i) => (
+                <tr key={i}>
                   <td className="muted">{line.lineno}</td>
                   <td>{line.address !== null ? hex(line.address, aw) : ""}</td>
                   <td>{line.label ?? ""}</td>

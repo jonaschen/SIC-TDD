@@ -54,16 +54,16 @@ export function AssemblyProcessView() {
             <table className="listing mono process-source">
               <thead><tr><th>#</th><th>LOC</th><th colSpan={3}>{t("process.source")}</th>{frame.pass === 2 && <th>{t("process.objectCode")}</th>}</tr></thead>
               <tbody>
-                {assembly.listing.map((line) => {
-                  const done = frame.pass === 2 || line.lineno <= frame.line;
+                {assembly.listing.map((line, i) => {
+                  const done = frame.pass === 2 || i <= frame.index;
                   return (
-                    <tr key={line.lineno} className={line.lineno === frame.line ? "current" : done ? "" : "pending"}>
+                    <tr key={i} className={i === frame.index ? "current" : done ? "" : "pending"}>
                       <td className="muted">{line.lineno}</td>
                       <td>{done && line.address !== null ? hex(line.address, aw) : ""}</td>
                       <td>{line.label ?? ""}</td>
                       <td>{line.mnemonic ?? ""}</td>
                       <td>{line.operand ?? ""}</td>
-                      {frame.pass === 2 && <td className="code">{frame.code.get(line.lineno) ?? ""}</td>}
+                      {frame.pass === 2 && <td className="code">{frame.code.get(i) ?? ""}</td>}
                     </tr>
                   );
                 })}
