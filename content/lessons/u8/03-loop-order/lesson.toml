@@ -1,0 +1,48 @@
+id = "u8-03-loop-order"
+order = 3
+isa = "rv32i"
+microarch = "functional"
+microarch_options = { cache = { size = 128, block = 16, ways = 1, miss_penalty = 10 } }
+title = { "zh-TW" = "迴圈順序與快取", en = "Loop order and the cache" }
+summary = { "zh-TW" = "同樣的計算、不同的存取順序，未命中可以差好幾倍。", en = "Same computation, different access order: misses can differ several times over." }
+program = "colsum.asm"
+panels = ["cache", "registers"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "watch"
+section = "watch"
+notes = [{ line = 21, section = "note-stride" }]
+
+[[steps]]
+type = "predict"
+section = "predict-misses"
+answer = { stat = "cache_misses" }
+explain = "predict-misses-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-fix"
+choices = [
+  { "zh-TW" = "把快取加大到 256 位元組", en = "Double the cache to 256 bytes" },
+  { "zh-TW" = "交換兩層迴圈，一列一列走（連續位址）", en = "Swap the loops and walk row by row (consecutive addresses)" },
+  { "zh-TW" = "把區塊改成 4 位元組", en = "Use 4-byte blocks" },
+  { "zh-TW" = "改用 FIFO 替換", en = "Switch to FIFO replacement" },
+]
+answer = 1
+explain = "quiz-fix-explain"
+
+[[steps]]
+type = "exercise"
+section = "task"
+starter = "starter.asm"
+solution = "solution.asm"
+hints = ["hint-1", "hint-2"]
+static = []
+
+[[steps.runs]]
+microarch_options = { cache = { size = 128, block = 16, ways = 1, miss_penalty = 10 } }
+checks = [{ type = "halts" }, { type = "memory_word", symbol = "sum", equals = 2080 }, { type = "max_cache_misses", value = 17 }]

@@ -123,3 +123,21 @@ test("U6 switches forwarding per step and grades the reordering exercise by cycl
   await page.getByTestId("check").click();
   await expect(page.getByTestId("check-report")).toContainText("15");
 });
+
+test("U8 predicts cache misses and grades the padding exercise", async ({ page }) => {
+  await home(page);
+  await page.getByTestId("lesson-u8-02-conflicts").click();
+  await page.getByTestId("next").click(); // watch
+  await expect(page.getByTestId("cache")).toContainText("直接映射");
+  await page.getByTestId("next").click(); // predict misses
+  await page.getByTestId("predict-input").fill("16");
+  await page.getByTestId("predict-submit").click();
+  await expect(page.getByTestId("predict-verdict")).toContainText("答對了");
+  await expect(page.getByTestId("cache-misses")).toHaveText("16");
+  await page.getByTestId("next").click(); // quiz
+  await page.getByTestId("next").click(); // predict with 2 ways
+  await expect(page.getByTestId("cache")).toContainText("2 路");
+  await page.getByTestId("next").click(); // exercise
+  await page.getByTestId("check").click();
+  await expect(page.getByTestId("check-report")).toContainText("16");
+});

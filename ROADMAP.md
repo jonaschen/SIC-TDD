@@ -13,7 +13,7 @@ The phases, scope and exit criteria are defined in
 | P5 | SIC/XE: formats 1–4, `nixbpe` addressing, effective-address visualizer | ✅ Done |
 | P6 | RISC-V RV32I + side-by-side comparison mode | ✅ Done |
 | P7 | Multi-cycle and 5-stage pipeline, hazards, forwarding, branch predictors | ✅ Done |
-| P8 | Cache hierarchy and visualization | ⏳ |
+| P8 | Cache hierarchy and visualization | ✅ Done |
 | P9 | Superscalar / out-of-order (Tomasulo + ROB), speculation (advanced) | ⏳ |
 
 ## P0 — delivered
@@ -109,12 +109,22 @@ The phases, scope and exit criteria are defined in
 - Units U6 (pipelining, forwarding, load-use and instruction scheduling, SIC in a pipeline) and U7 (control hazards, BTB, 1-bit vs 2-bit predictors)
 - Not done: a separate multi-cycle model and a pipelined datapath diagram with forwarding wires (the timing diagram carries that information for now)
 
-## Next session (P8: caches)
+## P8 — delivered
 
-- Cache model between the core and memory: direct-mapped / set-associative, block size, LRU / FIFO, write-back / write-through; hit / miss events in the trace
-- Cache visualization (sets × ways with tags, valid / dirty bits, the address split into tag / index / offset), hit-rate counters, miss latency feeding into the pipeline's CPI
-- Unit U8 (locality, mapping, associativity and conflict misses, loop order)
-- Leftovers: pipelined datapath diagram; program blocks and control sections in the SIC/XE assembler; English lesson text; SIC traced speed (~66k instr/s)
+- `cpusim.cache`: a data cache (size, block size, ways, LRU / FIFO, write-back + write-allocate or write-through + no-write-allocate, miss penalty); every miss is classified compulsory / capacity / conflict (3C) against a fully associative LRU shadow cache; a journal makes each step undoable
+- A `cache` option for both microarchitectures: data accesses come from the step's memory events (instruction fetches are not cached; a SIC word may touch two blocks); misses add the penalty to the cycle count, and in `pipe5` hold the instruction in MEM with everything behind it (red MEM cells, `D$ ✗` badge)
+- Fast runs with a cache record events and drop the undo history afterwards
+- Web: **cache panel** (configuration form in the sandbox, the address in binary split into tag / index / offset, sets × ways with V / D / tag / block range, hit / miss highlighting, 3C counters, recent accesses)
+- Lessons: `cache_*` statistics as predict answers, exercise check `max_cache_misses`
+- Unit U8 (locality and block size, conflict misses and associativity with a padding exercise, loop interchange exercise)
+- Not done: an instruction cache and multi-level hierarchies (L1 / L2); the cache is metadata only (data stays in memory), which is invisible to programs anyway
+
+## Next session (P9: out-of-order, advanced)
+
+- Tomasulo-style out-of-order core: reservation stations, register renaming, a reorder buffer, in-order commit; per-cycle view of the structures
+- Speculation on branches with ROB flush on a misprediction; compare IPC with `pipe5`
+- Unit U9 (ILP, renaming removes WAR / WAW, why the ROB keeps exceptions precise)
+- Leftovers: pipelined datapath diagram; instruction cache / L2; program blocks and control sections in the SIC/XE assembler; English lesson text; SIC traced speed (~66k instr/s)
 
 ## Known items carried forward
 

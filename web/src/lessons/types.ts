@@ -15,7 +15,8 @@ export interface PredictAnswer {
   object_code_line?: number;
   program_length?: boolean;
   // Answered after running the whole program (pipeline lessons):
-  stat?: "cycles" | "retired" | "stall_cycles" | "forwards" | "mispredicts" | "flushed";
+  stat?: "cycles" | "retired" | "stall_cycles" | "forwards" | "mispredicts" | "flushed"
+    | "cache_hits" | "cache_misses" | "cache_compulsory" | "cache_capacity" | "cache_conflict" | "cache_writebacks";
   format?: "dec" | "hex";
 }
 
@@ -49,7 +50,7 @@ export interface CompareProgram {
   input?: string;
 }
 
-export type PanelId = "registers" | "memory" | "console" | "assembler" | "datapath" | "process" | "loader" | "ea" | "pipeline";
+export type PanelId = "registers" | "memory" | "console" | "assembler" | "datapath" | "process" | "loader" | "ea" | "pipeline" | "cache";
 
 export interface Lesson {
   id: string;

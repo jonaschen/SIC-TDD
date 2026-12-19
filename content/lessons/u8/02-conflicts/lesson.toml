@@ -1,0 +1,55 @@
+id = "u8-02-conflicts"
+order = 2
+isa = "rv32i"
+microarch = "functional"
+microarch_options = { cache = { size = 256, block = 16, ways = 1, miss_penalty = 10 } }
+title = { "zh-TW" = "衝突未命中與關聯度", en = "Conflict misses and associativity" }
+summary = { "zh-TW" = "兩個區塊搶同一個位置，以及 n 路集合關聯怎麼解決。", en = "Two blocks fighting for one slot, and how n-way set associativity helps." }
+program = "pair.asm"
+panels = ["cache", "registers"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "watch"
+section = "watch"
+notes = [{ line = 11, section = "note-a" }, { line = 12, section = "note-b" }]
+
+[[steps]]
+type = "predict"
+section = "predict-misses"
+answer = { stat = "cache_misses" }
+explain = "predict-misses-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-kind"
+choices = [
+  { "zh-TW" = "強制性未命中：資料第一次被用到", en = "Compulsory: the data is used for the first time" },
+  { "zh-TW" = "容量未命中：快取太小，放不下 a 和 b", en = "Capacity: the cache is too small for a and b" },
+  { "zh-TW" = "衝突未命中：a[i] 和 b[i] 映射到同一組，互相把對方趕出去", en = "Conflict: a[i] and b[i] map to the same set and keep evicting each other" },
+  { "zh-TW" = "寫回造成的未命中", en = "Misses caused by write-backs" },
+]
+answer = 2
+explain = "quiz-kind-explain"
+
+[[steps]]
+type = "predict"
+section = "predict-two-way"
+microarch_options = { cache = { size = 256, block = 16, ways = 2, miss_penalty = 10 } }
+answer = { stat = "cache_misses" }
+explain = "predict-two-way-explain"
+
+[[steps]]
+type = "exercise"
+section = "task"
+starter = "starter.asm"
+solution = "solution.asm"
+hints = ["hint-1", "hint-2"]
+static = []
+
+[[steps.runs]]
+microarch_options = { cache = { size = 256, block = 16, ways = 1, miss_penalty = 10 } }
+checks = [{ type = "halts" }, { type = "register", register = "a0", equals = 396 }, { type = "max_cache_misses", value = 4 }]

@@ -58,7 +58,11 @@ export function Toolbar({ sandbox = true }: { sandbox?: boolean }) {
       {sandbox && <label className="speed">
         {t("toolbar.microarch")}
         <select value={s.microarch.id} disabled={!ready || busy} data-testid="microarch"
-          onChange={(e) => s.setMicroarch(e.target.value, e.target.value === "pipe5" ? { forwarding: true, predictor: "not_taken" } : {}, true)}>
+          onChange={(e) => {
+            const cache = s.microarch.options.cache ? { cache: s.microarch.options.cache } : {};
+            const pipeline = e.target.value === "pipe5" ? { forwarding: true, predictor: "not_taken" as const } : {};
+            void s.setMicroarch(e.target.value, { ...pipeline, ...cache }, true);
+          }}>
           <option value="functional">{t("microarch.functional")}</option>
           <option value="pipe5">{t("microarch.pipe5")}</option>
         </select>

@@ -345,3 +345,39 @@ p.feedback { margin: 0; }
   .pipe-grid .st-IF { background: #1e3a5f; } .pipe-grid .st-ID { background: #14532d; } .pipe-grid .st-EX { background: #713f12; }
   .pipe-grid .st-MEM { background: #831843; } .pipe-grid .st-WB { background: #4c1d95; }
 }
+
+/* ---------- Data cache ---------- */
+.panel.cache { overflow: auto; }
+.cache-config { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.cache-config select { font-size: 12px; }
+.addr-split { margin: 4px 0 8px; }
+.addr-split .bits { font-size: 15px; letter-spacing: 0.08em; }
+.addr-split .small > span { margin-right: 10px; }
+.f-tag { color: #7c3aed; }
+.f-index { color: #0369a1; }
+.f-offset { color: #b45309; }
+.addr-split .bits .f-tag, .addr-split .bits .f-index, .addr-split .bits .f-offset { padding: 1px 3px; border-radius: 3px; margin-right: 2px; }
+.addr-split .bits .f-tag { background: #ede9fe; }
+.addr-split .bits .f-index { background: #e0f2fe; }
+.addr-split .bits .f-offset { background: #fef3c7; }
+.cache-scroll { max-height: 280px; overflow: auto; }
+.cache-table { border-collapse: collapse; font-size: 12px; }
+.cache-table th { font-weight: 500; color: var(--muted); padding: 1px 6px; position: sticky; top: 0; background: var(--panel); }
+.cache-table tr.sub th { top: 18px; font-size: 11px; }
+.cache-table td { border-bottom: 1px solid var(--border); padding: 1px 6px; text-align: center; }
+.cache-table td.tagcell { text-align: left; white-space: nowrap; }
+.cache-table tr.current td:first-child { color: var(--accent); font-weight: 700; }
+.cache-table td.hit { background: #dcfce7; }
+.cache-table td.miss { background: #fee2e2; }
+.cache-counters { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0; }
+.cache-counters .hit b { color: #166534; }
+.cache-counters .miss b { color: #991b1b; }
+.cache-recent { margin: 0; padding-left: 18px; }
+.cache-recent li.miss { color: #991b1b; }
+.pipe-grid td.st-MEM.stall { background: #fecaca; color: #991b1b; }
+@media (prefers-color-scheme: dark) {
+  .addr-split .bits .f-tag { background: #4c1d95; } .addr-split .bits .f-index { background: #0c4a6e; } .addr-split .bits .f-offset { background: #713f12; }
+  .cache-table td.hit { background: #14532d; } .cache-table td.miss { background: #7f1d1d; }
+  .f-tag { color: #c4b5fd; } .f-index { color: #7dd3fc; } .f-offset { color: #fcd34d; }
+  .cache-recent li.miss, .cache-counters .miss b { color: #fca5a5; } .cache-counters .hit b { color: #86efac; }
+}

@@ -34,3 +34,8 @@ summary = { "zh-TW" = "5 級管線、管線時序圖、RAW 危障、forwarding�
 id = "u7"
 title = { "zh-TW" = "U7 控制危障與分支預測", en = "U7 Control hazards and branch prediction" }
 summary = { "zh-TW" = "分支的代價、預測不跳、BTB、1-bit 與 2-bit 預測器。", en = "The cost of branches, predict-not-taken, the BTB, 1-bit and 2-bit predictors." }
+
+[[units]]
+id = "u8"
+title = { "zh-TW" = "U8 快取與區域性", en = "U8 Caches and locality" }
+summary = { "zh-TW" = "時間與空間區域性、位址怎麼切成標籤／索引／位移、衝突未命中與關聯度、迴圈順序。", en = "Temporal and spatial locality, splitting an address into tag / index / offset, conflict misses and associativity, loop order." }

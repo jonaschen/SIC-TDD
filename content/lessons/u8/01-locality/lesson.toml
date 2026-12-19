@@ -1,0 +1,50 @@
+id = "u8-01-locality"
+order = 1
+isa = "rv32i"
+microarch = "functional"
+microarch_options = { cache = { size = 256, block = 16, ways = 1, miss_penalty = 10 } }
+title = { "zh-TW" = "快取與區域性", en = "Caches and locality" }
+summary = { "zh-TW" = "為什麼一個小小的快取就能擋下大部分的記憶體存取。", en = "Why a small cache catches most memory accesses." }
+program = "sum.asm"
+panels = ["cache", "registers"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "watch"
+section = "watch"
+notes = [{ line = 9, section = "note-load" }]
+
+[[steps]]
+type = "predict"
+section = "predict-misses"
+answer = { stat = "cache_misses" }
+explain = "predict-misses-explain"
+
+[[steps]]
+type = "predict"
+section = "predict-small-block"
+microarch_options = { cache = { size = 256, block = 4, ways = 1, miss_penalty = 10 } }
+answer = { stat = "cache_misses" }
+explain = "predict-small-block-explain"
+
+[[steps]]
+type = "predict"
+section = "predict-twice"
+program = "twice.asm"
+answer = { stat = "cache_hits" }
+explain = "predict-twice-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-split"
+choices = [
+  { "zh-TW" = "標籤 4 位元、索引 4 位元、位移 8 位元", en = "4 tag, 4 index, 8 offset bits" },
+  { "zh-TW" = "標籤 8 位元、索引 4 位元、位移 4 位元", en = "8 tag, 4 index, 4 offset bits" },
+  { "zh-TW" = "標籤 12 位元、索引 0 位元、位移 4 位元", en = "12 tag, 0 index, 4 offset bits" },
+  { "zh-TW" = "標籤 8 位元、索引 8 位元、位移 0 位元", en = "8 tag, 8 index, 0 offset bits" },
+]
+answer = 1
+explain = "quiz-split-explain"

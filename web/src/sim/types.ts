@@ -28,6 +28,7 @@ export interface View {
   undone?: number;
   next?: Explain | null; // how the instruction at the PC will find its operand
   pipeline?: PipelineView; // with the pipe5 microarchitecture
+  cache?: CacheView; // with a data cache
   reason?: "halted" | "breakpoint" | "max_steps" | "error";
   error?: string; // with reason "error": the program reached an illegal instruction
 }
@@ -142,6 +143,7 @@ export type Stage = "IF" | "ID" | "EX" | "MEM" | "WB";
 
 export interface PipelineCounters {
   stall_cycles: number;
+  mem_stall_cycles: number;
   data_hazards: number;
   forwards: number;
   branches: number;
@@ -162,6 +164,8 @@ export interface PipeRecord {
   control: { taken: boolean; predicted_taken: boolean; mispredict: boolean; target: number | null } | null;
   flushed: boolean;
   flushed_at?: number;
+  mem_stall?: number; // cycles held in MEM by cache misses
+  cache?: { address: number; write: boolean; hit: boolean; miss: string | null }[];
 }
 
 export interface PipelineView {
@@ -174,9 +178,42 @@ export interface PipelineView {
   counters: PipelineCounters;
 }
 
+export interface CacheConfig {
+  size: number;
+  block: number;
+  ways: number;
+  policy: "lru" | "fifo";
+  write_policy: "write-back" | "write-through";
+  miss_penalty: number;
+}
+
+export interface CacheAccess {
+  address: number;
+  write: boolean;
+  block: number;
+  tag: number;
+  index: number;
+  offset: number;
+  hit: boolean;
+  way: number | null;
+  miss: "compulsory" | "capacity" | "conflict" | null;
+  evicted: number | null;
+  writeback: boolean;
+}
+
+export interface CacheView {
+  config: CacheConfig & { sets: number; lines: number; offset_bits: number; index_bits: number };
+  sets: { valid: boolean; tag: number; dirty: boolean; block: number | null; age: number | null }[][];
+  recent: CacheAccess[];
+  last: CacheAccess[]; // the accesses of the last step
+  counters: Record<"accesses" | "reads" | "writes" | "hits" | "misses" | "compulsory" | "capacity" | "conflict" | "writebacks" | "memory_writes", number>;
+  hit_rate: number | null;
+}
+
 export interface MicroarchOptions {
   forwarding?: boolean;
   predictor?: PipelineView["predictor"];
+  cache?: Partial<CacheConfig>;
 }
 
 export interface Hello {

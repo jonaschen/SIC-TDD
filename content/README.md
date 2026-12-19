@@ -42,18 +42,21 @@ section = "intro"            # 對應 Markdown 的 {#intro}
   `{ cc = true }`（條件碼）。需要 `stop_at_line`；學生送出答案後，程式會執行**一條**指令再比對。
 - 組譯類（不執行、不需要 `stop_at_line`）：`{ symbol_address = "BUFFER" }`、
   `{ object_code_line = 4 }`、`{ program_length = true }`（預設十六進位）。
-- 整段執行類（管線課程）：`{ stat = "cycles" }`，也可以是 `retired`、`stall_cycles`、`forwards`、
-  `mispredicts`、`flushed`。送出後程式會執行到結束，再比對微架構的統計數字。
+- 整段執行類（管線與快取課程）：`{ stat = "cycles" }`，也可以是 `retired`、`stall_cycles`、`forwards`、
+  `mispredicts`、`flushed`，以及 `cache_hits`、`cache_misses`、`cache_compulsory`、`cache_capacity`、
+  `cache_conflict`、`cache_writebacks`。送出後程式會執行到結束，再比對微架構的統計數字。
 
 `panels` 可用：`registers`、`memory`、`console`、`assembler`、`datapath`（資料路徑圖）、
-`process`（組譯過程播放）、`loader`（載入器）、`ea`（有效位址／指令欄位）、`pipeline`（管線時序圖）。
+`process`（組譯過程播放）、`loader`（載入器）、`ea`（有效位址／指令欄位）、`pipeline`（管線時序圖）、`cache`（資料快取）。
 
 課程可以用 `isa = "sicxe"` 或 `isa = "rv32i"` 指定指令集（預設 `sic`）。RISC-V 的符號區分大小寫，
 檢查與預測中的 `symbol` 要和程式中的標籤一致。
 
 `microarch = "pipe5"` 讓課程在 5 級管線上執行，`microarch_options = { forwarding = true, predictor = "2bit" }`
 設定選項（`predictor`：`not_taken`、`taken`、`1bit`、`2bit`）。任何一步都可以用自己的
-`microarch_options` 覆蓋課程的設定（例如只在某一步關掉 forwarding）。
+`microarch_options` 覆蓋課程的設定（例如只在某一步關掉 forwarding）。兩種微架構都可以加資料快取：
+`microarch_options = { cache = { size = 256, block = 16, ways = 1, policy = "lru", write_policy = "write-back", miss_penalty = 10 } }`
+（`policy`：`lru`／`fifo`；`write_policy`：`write-back`／`write-through`；容量、區塊、路數都要是 2 的次方）。
 
 ### 練習的自動檢查
 
@@ -70,11 +73,12 @@ max_steps = 10000
 checks = [
   { type = "halts" },
   { type = "memory_word", symbol = "TOTAL", equals = 5050 },
-  # register / memory_bytes（text 或 hex）/ output / max_executed / max_cycles
+  # register / memory_bytes（text 或 hex）/ output / max_executed / max_cycles / max_cache_misses
 ]
 ```
 
-`max_cycles` 需要在管線上執行：在該 run 加上 `microarch = "pipe5"`（以及 `microarch_options`）。
+`max_cycles` 需要在管線上執行：在該 run 加上 `microarch = "pipe5"`（以及 `microarch_options`）；
+`max_cache_misses` 需要在該 run 的 `microarch_options` 設定 `cache`。
 
 **一定要用不同的 setup 多測幾次**，避免學生把答案寫死。
 

@@ -109,3 +109,26 @@ test("5-stage pipeline: timing diagram, stalls without forwarding, predictor tab
   expect(Number(await page.getByTestId("cpi").textContent())).toBeGreaterThan(Number(withForwarding));
   await page.getByTestId("microarch").selectOption("functional"); // leave the sandbox as it was
 });
+
+test("data cache: configure in the sandbox, see the address split and the misses", async ({ page }) => {
+  await sandbox(page);
+  await page.getByTestId("isa").selectOption("rv32i");
+  await page.getByTestId("examples").selectOption("sum");
+  await page.getByTestId("switch-cache").click();
+  await page.getByTestId("cache-enable").click();
+  await expect(page.getByTestId("cache-enable")).toBeChecked();
+  await expect(page.getByTestId("cache-size")).toBeVisible();
+  for (let i = 0; i < 3; i++) await page.getByTestId("step").click(); // la (2) + lw
+  await expect(page.getByTestId("addr-split")).toBeVisible();
+  await expect(page.getByTestId("cache-outcome")).toContainText("強制性");
+  await page.getByTestId("run").click();
+  await expect(page.getByTestId("output")).toHaveText("55");
+  const misses = Number(await page.getByTestId("cache-misses").textContent());
+  await page.getByTestId("cache-block").selectOption("4");
+  await page.getByTestId("run").click();
+  await expect(page.getByTestId("output")).toHaveText("55");
+  await expect(page.getByTestId("cache-misses")).not.toHaveText(String(misses));
+  expect(Number(await page.getByTestId("cache-misses").textContent())).toBeGreaterThan(misses);
+  await page.getByTestId("cache-enable").click(); // leave the sandbox as it was
+  await expect(page.getByTestId("cache")).toContainText("勾選");
+});

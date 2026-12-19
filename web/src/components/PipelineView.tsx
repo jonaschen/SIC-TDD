@@ -13,6 +13,8 @@ function cellAt(r: PipeRecord, cycle: number): { stage: Stage; stall: boolean } 
   const { IF, ID, EX } = r.cycles;
   if (IF !== undefined && ID !== undefined && cycle > IF && cycle < ID) return { stage: "IF", stall: true };
   if (ID !== undefined && EX !== undefined && cycle > ID && cycle < EX) return { stage: "ID", stall: true };
+  const { MEM, WB } = r.cycles;
+  if (MEM !== undefined && WB !== undefined && cycle > MEM && cycle < WB) return { stage: "MEM", stall: true };
   return null;
 }
 
@@ -136,6 +138,7 @@ function RowNotes({ r }: { r: PipeRecord }) {
           </span>
         </Fragment>
       ))}
+      {!!r.mem_stall && <span className="badge bad" title={t("pipeline.memStall", { n: r.mem_stall })}>D$ ✗</span>}
       {r.control && (
         <span className={`badge ${r.control.mispredict ? "bad" : "ok"}`}
           title={`${t(r.control.taken ? "pipeline.taken" : "pipeline.notTaken")} · ${t(r.control.mispredict ? "pipeline.mispredict" : "pipeline.predicted")}`}>
