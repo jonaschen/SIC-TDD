@@ -14,3 +14,8 @@ summary = { "zh-TW" = "算術、比較與跳躍、迴圈、陣列、字元、副
 id = "u3"
 title = { "zh-TW" = "U3 系統軟體：組譯器與載入器", en = "U3 System software: assembler and loader" }
 summary = { "zh-TW" = "兩遍組譯、目的碼與 H/T/M/E 紀錄、載入與重定位。", en = "Two-pass assembly, object code and H/T/M/E records, loading and relocation." }
+
+[[units]]
+id = "u4"
+title = { "zh-TW" = "U4 SIC/XE：指令格式與定址模式", en = "U4 SIC/XE: instruction formats and addressing modes" }
+summary = { "zh-TW" = "新的暫存器、格式 1–4、nixbpe 位元、PC 相對與基底相對定址。", en = "New registers, formats 1–4, the nixbpe bits, PC- and base-relative addressing." }

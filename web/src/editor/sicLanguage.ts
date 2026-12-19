@@ -1,12 +1,15 @@
-// SIC assembly syntax highlighting (a CodeMirror stream parser).
+// SIC and SIC/XE assembly syntax highlighting (a CodeMirror stream parser).
 import { HighlightStyle, StreamLanguage, syntaxHighlighting } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
 
 const MNEMONICS = new Set(
   ("ADD AND COMP DIV J JEQ JGT JLT JSUB LDA LDCH LDL LDX MUL OR RD RSUB STA STCH STL STSW STX SUB TD TIX WD " +
-    "LPS SVC").split(" "),
+    "LPS SVC " +
+    // SIC/XE
+    "LDB LDS LDT LDF STB STS STT STF ADDF SUBF MULF DIVF COMPF FIX FLOAT NORM ADDR SUBR MULR DIVR " +
+    "COMPR SHIFTL SHIFTR RMO CLEAR TIXR STI SSK SIO HIO TIO").split(" "),
 );
-const DIRECTIVES = new Set(["START", "END", "BYTE", "WORD", "RESB", "RESW"]);
+const DIRECTIVES = new Set(["START", "END", "BYTE", "WORD", "RESB", "RESW", "BASE", "NOBASE"]);
 const NO_OPERAND = new Set(["RSUB"]); // anything after these is a comment
 
 interface LineState {
@@ -34,6 +37,8 @@ export const sicLanguage = StreamLanguage.define<LineState>({
       return "comment";
     }
     if (state.field === 2 && stream.match(/^[CX]'[^']*'?/i)) return "string";
+    if (state.field === 2 && stream.match(/^[#@]/)) return "operator"; // immediate / indirect
+    if (state.field === 1 && stream.match(/^\+(?=\S)/)) return "operator"; // format 4
     const word = stream.match(/^[^\s,]+/) as RegExpMatchArray | null;
     if (!word) {
       stream.next();
@@ -58,6 +63,7 @@ export const sicHighlight = syntaxHighlighting(
     { tag: tags.keyword, color: "var(--c-keyword)", fontWeight: "600" },
     { tag: tags.meta, color: "var(--c-directive)" },
     { tag: tags.string, color: "var(--c-string)" },
+    { tag: tags.operator, color: "var(--c-number)", fontWeight: "700" },
     { tag: tags.number, color: "var(--c-number)" },
     { tag: tags.special(tags.variableName), color: "var(--c-keyword)" },
     { tag: tags.invalid, color: "var(--c-error)", textDecoration: "underline wavy" },

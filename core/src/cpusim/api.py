@@ -14,6 +14,7 @@ or load (``memory_full``), so traffic stays small even for 1 MB memories.
 from __future__ import annotations
 
 import base64
+import importlib
 import json
 from collections.abc import Callable
 from typing import Any
@@ -33,12 +34,18 @@ OUTPUT_DEVICE = webmachine.OUTPUT_DEVICE
 
 class Api:
     def __init__(self, isa: str = "sic", microarch: str = "functional"):
+        self._new_session(isa, microarch)
+
+    def _new_session(self, isa: str, microarch: str) -> None:
         self.session = Session(isa=isa, microarch=microarch)
         self._object_code: str | None = None
         self._input_text = ""
         self._load_address: int | None = None
         webmachine.attach_devices(self.session)
-        self._shadow = b""
+        self._shadow = bytearray()
+        # Memory changes are normally found from mem_write events; after runs
+        # without events (fast mode) or undo the whole memory is compared.
+        self._compare_all = True
 
     # --- Dispatch ---
 
@@ -60,6 +67,7 @@ class Api:
     def _methods(self) -> dict[str, Callable[..., Any]]:
         return {
             "hello": self.hello,
+            "set_isa": self.set_isa,
             "assemble": self.assemble,
             "load": self.load,
             "reset": self.reset,
@@ -85,6 +93,14 @@ class Api:
             "describe": self.session.describe(),
             "devices": {"input": INPUT_DEVICE, "output": OUTPUT_DEVICE},
         }
+
+    def set_isa(self, isa: str) -> dict[str, Any]:
+        """Switch to another ISA (a fresh machine). Returns ``hello`` and a view."""
+        if isa not in available_isas():
+            raise ValueError(f"Unknown ISA {isa!r}")
+        if isa != self.session.isa_id:
+            self._new_session(isa, self.session.microarch_id)
+        return {"hello": self.hello(), "view": self._view(full=True)}
 
     def assemble(self, source: str, load_address: int | None = None) -> dict[str, Any]:
         """
@@ -126,7 +142,9 @@ class Api:
         try:
             result = self.session.run(max_steps=max_steps, fast=fast)
         except webmachine.FAULTS as e:
+            self._compare_all = self._compare_all or fast
             return self._fault(e, before)
+        self._compare_all = self._compare_all or fast
         return {**self._view(), "reason": result.reason, "executed": result.steps}
 
     def _fault(self, error: Exception, retired_before: int) -> dict[str, Any]:
@@ -141,6 +159,7 @@ class Api:
     def undo(self, n: int = 1) -> dict[str, Any]:
         undone = self.session.undo(n)
         self.session.trace.drain()  # events of undone steps are no longer relevant
+        self._compare_all = True
         return {**self._view(), "undone": undone}
 
     def view(self, full: bool = False) -> dict[str, Any]:
@@ -159,14 +178,14 @@ class Api:
         return self._view()
 
     def examples(self) -> list[str]:
-        from .isa.sic import examples
-
-        return examples.names()
+        """Example programs for the current ISA."""
+        return self._examples().names()
 
     def example(self, name: str) -> str:
-        from .isa.sic import examples
+        return self._examples().load(name)
 
-        return examples.load(name)
+    def _examples(self):
+        return importlib.import_module(f"cpusim.isa.{self.session.isa_id}.examples")
 
     def check(self, source: str, spec: dict[str, Any]) -> dict[str, Any]:
         """Grade a lesson exercise in fresh machines; the user's session is untouched."""
@@ -184,24 +203,40 @@ class Api:
 
     def _view(self, full: bool = False) -> dict[str, Any]:
         session = self.session
-        memory = session.read_memory(0, session.memory.SIZE)
+        if session.trace.overflowed:
+            self._compare_all = True  # some events were dropped: find changes by comparing
+        events = session.drain_events()
         view: dict[str, Any] = {
             **session.snapshot(),
-            "events": session.drain_events()[-MAX_VIEW_EVENTS:],
+            "events": events[-MAX_VIEW_EVENTS:],
             "output": webmachine.output_text(session),
             "input_remaining": webmachine.input_remaining(session),
             "breakpoints": sorted(session.breakpoints),
+            "next": session.isa.explain(session.state, session.state.pc),
         }
-        if full or len(self._shadow) != len(memory):
+        size = session.memory.SIZE
+        if full or len(self._shadow) != size:
+            memory = session.read_memory(0, size)
+            self._shadow = bytearray(memory)
             view["memory_full"] = _b64(memory)
             view["memory_blocks"] = []
         else:
-            view["memory_blocks"] = [
-                {"addr": addr, "data": _b64(memory[addr : addr + BLOCK])}
-                for addr in range(0, len(memory), BLOCK)
-                if memory[addr : addr + BLOCK] != self._shadow[addr : addr + BLOCK]
-            ]
-        self._shadow = memory
+            if self._compare_all:
+                blocks = range(0, size, BLOCK)
+            else:
+                touched: set[int] = set()
+                for e in events:
+                    if e["kind"] == "mem_write":
+                        end = e["addr"] + len(e["new"]) // 2 - 1
+                        touched.update(range(e["addr"] // BLOCK * BLOCK, end + 1, BLOCK))
+                blocks = sorted(touched)
+            view["memory_blocks"] = []
+            for addr in blocks:
+                data = session.read_memory(addr, min(BLOCK, size - addr))
+                if data != self._shadow[addr : addr + len(data)]:
+                    self._shadow[addr : addr + len(data)] = data
+                    view["memory_blocks"].append({"addr": addr, "data": _b64(data)})
+        self._compare_all = False
         return view
 
 

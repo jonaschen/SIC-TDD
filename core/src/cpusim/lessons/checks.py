@@ -86,6 +86,8 @@ def _run(isa: str, assembly, run: dict[str, Any]) -> list[Result]:
             session.memory.write_byte(address, item["byte"])
         elif "text" in item:
             session.memory.write_bytes(address, item["text"].encode("latin-1"))
+        elif "address_of" in item:  # a pointer: the (relocated) address of another symbol
+            session.memory.write_word(address, _address(symbols, {"symbol": item["address_of"]}))
 
     max_steps = run.get("max_steps", DEFAULT_MAX_STEPS)
     illegal = None

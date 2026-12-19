@@ -8,6 +8,10 @@ import { applyMemory, changedRegisters, writtenAddresses } from "./sim/memory";
 import type { AssemblyResult, Hello, LoadResult, View } from "./sim/types";
 
 const STORAGE_KEY = "cpusim.source";
+const ISA_KEY = "cpusim.isa";
+/** Each ISA keeps its own sandbox program. */
+const sourceKey = (isa: string) => (isa === "sic" ? STORAGE_KEY : `${STORAGE_KEY}.${isa}`);
+const sandboxIsa = () => localStorage.getItem(ISA_KEY) ?? "sic";
 const CHUNK = 20_000; // instructions per call when running at full speed
 
 export interface Status {
@@ -19,6 +23,7 @@ export interface Status {
 interface State {
   phase: "loading" | "ready" | "error";
   hello: Hello | null;
+  isa: string; // ISA of the machine in the worker
   status: Status;
   lang: Lang;
   radix: Radix;
@@ -53,6 +58,8 @@ interface State {
   loadProgram(source: string): Promise<void>;
   /** Back to the sandbox program saved in localStorage. */
   loadSandbox(): Promise<void>;
+  /** Switch the machine to another ISA; `sandbox` also makes it the sandbox's ISA and loads its program. */
+  setIsa(isa: string, sandbox?: boolean): Promise<void>;
   /** Run until the PC reaches the instruction on `line` (no-op if already there). */
   runToLine(line: number): Promise<void>;
   check(source: string, spec: CheckSpec): Promise<CheckReport | null>;
@@ -114,7 +121,11 @@ export const useStore = create<State>((set, get) => {
   async function initialise() {
     client = new SimClient();
     try {
-      const hello = await client.ready;
+      let hello = await client.ready;
+      if (get().isa !== "sic") {
+        const switched = await client.setIsa(get().isa);
+        hello = switched.hello;
+      }
       const examples = await client.examples();
       set({ hello, examples, phase: "ready", status: { key: "status.noProgram", tone: "info" } });
       if (get().source) await get().assemble();
@@ -135,10 +146,11 @@ export const useStore = create<State>((set, get) => {
   return {
     phase: "loading",
     hello: null,
+    isa: sandboxIsa(),
     status: { key: "status.loading", tone: "info" },
     lang: initialLang(),
     radix: "hex",
-    source: localStorage.getItem(STORAGE_KEY) ?? "",
+    source: localStorage.getItem(sourceKey(sandboxIsa())) ?? "",
     dirty: true,
     assembly: null,
     examples: [],
@@ -161,7 +173,7 @@ export const useStore = create<State>((set, get) => {
     },
 
     setSource(source, persist = true) {
-      if (persist) localStorage.setItem(STORAGE_KEY, source);
+      if (persist) localStorage.setItem(sourceKey(get().isa), source);
       set({ source, dirty: true, status: { key: "status.dirty", tone: "warn" } });
     },
 
@@ -173,9 +185,33 @@ export const useStore = create<State>((set, get) => {
 
     async loadSandbox() {
       await get().init();
-      const saved = localStorage.getItem(STORAGE_KEY);
+      if (get().isa !== sandboxIsa()) await get().setIsa(sandboxIsa());
+      const saved = localStorage.getItem(sourceKey(get().isa));
       if (saved) await get().loadProgram(saved);
       else await get().loadExample("copy");
+    },
+
+    async setIsa(isa, sandbox = false) {
+      await get().init();
+      if (!client) return;
+      get().stop();
+      if (sandbox) localStorage.setItem(ISA_KEY, isa);
+      if (isa !== get().isa) {
+        try {
+          const { hello, view } = await client.setIsa(isa);
+          const examples = await client.examples();
+          set({ isa, hello, examples, assembly: null, load: null, loadAddress: null, breakpointLines: new Set() });
+          applyView(view);
+        } catch (error) {
+          fail(error);
+          return;
+        }
+      }
+      if (sandbox) {
+        const saved = localStorage.getItem(sourceKey(isa));
+        if (saved) await get().loadProgram(saved);
+        else await get().loadExample("copy");
+      }
     },
 
     async runToLine(line) {

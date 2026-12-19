@@ -27,8 +27,10 @@ def available_isas() -> list[str]:
 def _load_builtins() -> None:
     if "sic" not in _REGISTRY:
         from .sic import SIC
+        from .sicxe import SICXE
 
         register_isa("sic", SIC)
+        register_isa("sicxe", SICXE)
 
 
 __all__ = [

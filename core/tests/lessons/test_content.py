@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from cpusim.isa.sic.assembler import assemble
+from cpusim.isa import get_isa
 from cpusim.lessons.checks import grade
 from cpusim.lessons.content import load_units, referenced_sections
 
@@ -20,10 +20,14 @@ UNITS = load_units(ROOT) if ROOT.exists() else []
 LESSONS = [lesson for unit in UNITS for lesson in unit["lessons"]]
 
 
-def instruction_lines(source: str) -> set[int]:
-    result = assemble(source)
+def assembler(isa: str):
+    return get_isa(isa).assemble
+
+
+def instruction_lines(source: str, isa: str = "sic") -> set[int]:
+    result = assembler(isa)(source)
     assert result.ok, result.errors
-    directives = {"START", "END", "WORD", "BYTE", "RESW", "RESB"}
+    directives = {"START", "END", "WORD", "BYTE", "RESW", "RESB", "BASE", "NOBASE"}
     return {line.lineno for line in result.listing
             if line.object_code and (line.mnemonic or "").upper() not in directives}
 
@@ -45,13 +49,15 @@ def test_lesson(lesson):
     for section in referenced_sections(meta):
         assert section in zh, f"missing section {section!r} in zh-TW.md"
 
+    isa = meta.get("isa", "sic")
+    assemble = assembler(isa)
     for i, step in enumerate(meta["steps"]):
         where = f"step {i + 1} ({step['type']})"
         assert step["type"] in STEP_TYPES, where
         program = step.get("program", meta.get("program"))
 
         if step["type"] in ("watch", "predict"):
-            lines = instruction_lines(lesson.program(program))
+            lines = instruction_lines(lesson.program(program), isa)
             for note in step.get("notes", []):
                 assert note["line"] in lines, f"{where}: note on a non-instruction line"
         if step["type"] == "predict":
@@ -76,9 +82,9 @@ def test_lesson(lesson):
         if step["type"] == "exercise":
             spec = {"static": step.get("static", []), "runs": step.get("runs", [])}
             assert spec["runs"], f"{where}: an exercise needs at least one run"
-            solved = grade(lesson.program(step["solution"]), spec)
+            solved = grade(lesson.program(step["solution"]), spec, isa=isa)
             failed = [r for r in solved["results"] if not r["ok"]]
             assert solved["passed"], f"{where}: solution fails {failed}"
-            assert not grade(lesson.program(step["starter"]), spec)["passed"], (
+            assert not grade(lesson.program(step["starter"]), spec, isa=isa)["passed"], (
                 f"{where}: the starter program already passes"
             )

@@ -33,6 +33,8 @@ class Trace:
         self._history: deque[StepRecord] = deque(maxlen=max_history)
         self._pending: deque[Event] = deque(maxlen=max_pending)
         self._current: StepRecord | None = None
+        # True if events were dropped from the pending queue since the last drain.
+        self.overflowed = False
 
     @property
     def active(self) -> bool:
@@ -57,6 +59,8 @@ class Trace:
             raise RuntimeError("No step is open.")
         self._current = None
         self._history.append(record)
+        if len(self._pending) + len(record.events) > (self._pending.maxlen or 0):
+            self.overflowed = True
         self._pending.extend(record.events)
 
     @contextmanager
@@ -91,9 +95,11 @@ class Trace:
     def clear(self) -> None:
         self._history.clear()
         self._pending.clear()
+        self.overflowed = False
 
     def drain(self) -> list[Event]:
         """Return and forget the events recorded since the last drain (for the UI)."""
         events = list(self._pending)
         self._pending.clear()
+        self.overflowed = False
         return events

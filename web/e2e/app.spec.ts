@@ -29,10 +29,10 @@ test("assemble, step, undo and run the COPY example", async ({ page }) => {
   await page.getByTestId("input").fill("HELLO\\0\\0");
   await page.getByTestId("reset").click();
   await page.getByTestId("run").click();
-  // COPY returns to its caller at address 0, where the web machine keeps a J *.
+  // COPY returns to its caller: L points at the monitor's J * at the top of memory.
   await expect(page.getByTestId("status")).toContainText("程式已停止");
   await expect(page.getByTestId("output")).toHaveText("HELLOEOF");
-  await expect(page.getByTestId("reg-PC")).toContainText("000000");
+  await expect(page.getByTestId("reg-PC")).toContainText("007FFD");
   expect(errors).toEqual([]);
 });
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from ...common.bits import to_signed
-from ..base import DecodedInst, MachineState, Trap
+from ..base import DecodedInst, IllegalInstruction, MachineState, Trap
 from .registers import Registers
 
 # Interrupt codes stored in the saved SW
@@ -35,17 +35,61 @@ def check_memory_protection(regs: Registers, address: int) -> None:
         raise ProtectionError(MEMORY_PROTECTION, f"user-mode access to {address:04X}")
 
 
-def effective_address(st: MachineState, inst: DecodedInst) -> int:
-    """Target address, adding X for indexed addressing; checks memory protection."""
-    address = inst.fields["address"]
-    if inst.fields["x"]:
+# --- Addressing ---
+#
+# Decoded fields: ``address`` and ``x`` always; SIC/XE adds ``mode`` (n i bits:
+# 3 simple, 1 immediate, 2 indirect), ``base`` (0 direct, 1 PC-relative,
+# 2 base-relative) and ``mask`` (address width). Plain SIC has none of them,
+# which means simple, direct addressing.
+
+SIMPLE, IMMEDIATE, INDIRECT = 3, 1, 2
+DIRECT, PC_RELATIVE, BASE_RELATIVE = 0, 1, 2
+
+
+def target_address(st: MachineState, inst: DecodedInst) -> int:
+    """TA: the address field plus PC or B (relative modes) plus X (indexed)."""
+    fields = inst.fields
+    address = fields["address"]
+    base = fields.get("base", DIRECT)
+    if base == PC_RELATIVE:
+        address += st.registers.PC  # already past the instruction while it executes
+    elif base == BASE_RELATIVE:
+        address += st.registers.B
+    if fields["x"]:
         address += st.registers.X
+    mask = fields.get("mask")
+    return address & mask if mask else address
+
+
+def effective_address(st: MachineState, inst: DecodedInst) -> int:
+    """
+    Address of the operand in memory: TA, or the word stored at TA for
+    indirect addressing. Checks memory protection.
+    """
+    address = target_address(st, inst)
+    if inst.fields.get("mode", SIMPLE) == INDIRECT:
+        address = st.memory.read_word(address) & inst.fields.get("mask", 0xFFFFFF)
     check_memory_protection(st.registers, address)
     return address
 
 
+def store_address(st: MachineState, inst: DecodedInst) -> int:
+    if inst.fields.get("mode", SIMPLE) == IMMEDIATE:
+        raise IllegalInstruction(f"{inst.mnemonic} cannot use an immediate operand")
+    return effective_address(st, inst)
+
+
 def _operand(st: MachineState, inst: DecodedInst) -> int:
+    """The operand word; with immediate addressing the operand is TA itself."""
+    if inst.fields.get("mode", SIMPLE) == IMMEDIATE:
+        return target_address(st, inst)
     return st.memory.read_word(effective_address(st, inst))
+
+
+def _operand_byte(st: MachineState, inst: DecodedInst) -> int:
+    if inst.fields.get("mode", SIMPLE) == IMMEDIATE:
+        return target_address(st, inst) & 0xFF
+    return st.memory.read_byte(effective_address(st, inst))
 
 
 # The condition code is kept in the low 6 bits of SW as the ASCII code of
@@ -76,7 +120,7 @@ def lda(st: MachineState, inst: DecodedInst) -> None:
 
 
 def sta(st: MachineState, inst: DecodedInst) -> None:
-    st.memory.write_word(effective_address(st, inst), st.registers.A)
+    st.memory.write_word(store_address(st, inst), st.registers.A)
 
 
 def add(st: MachineState, inst: DecodedInst) -> None:
@@ -102,25 +146,24 @@ def ldl(st: MachineState, inst: DecodedInst) -> None:
 
 def ldch(st: MachineState, inst: DecodedInst) -> None:
     """Load a byte into the rightmost 8 bits of A."""
-    byte = st.memory.read_byte(effective_address(st, inst))
-    st.registers.A = (st.registers.A & 0xFFFF00) | byte
+    st.registers.A = (st.registers.A & 0xFFFF00) | _operand_byte(st, inst)
 
 
 def stx(st: MachineState, inst: DecodedInst) -> None:
-    st.memory.write_word(effective_address(st, inst), st.registers.X)
+    st.memory.write_word(store_address(st, inst), st.registers.X)
 
 
 def stl(st: MachineState, inst: DecodedInst) -> None:
-    st.memory.write_word(effective_address(st, inst), st.registers.L)
+    st.memory.write_word(store_address(st, inst), st.registers.L)
 
 
 def stsw(st: MachineState, inst: DecodedInst) -> None:
-    st.memory.write_word(effective_address(st, inst), st.registers.SW)
+    st.memory.write_word(store_address(st, inst), st.registers.SW)
 
 
 def stch(st: MachineState, inst: DecodedInst) -> None:
     """Store the rightmost 8 bits of A."""
-    st.memory.write_byte(effective_address(st, inst), st.registers.A & 0xFF)
+    st.memory.write_byte(store_address(st, inst), st.registers.A & 0xFF)
 
 
 def mul(st: MachineState, inst: DecodedInst) -> None:
@@ -181,7 +224,7 @@ def rsub(st: MachineState, inst: DecodedInst) -> None:
 
 def _device_id(st: MachineState, inst: DecodedInst) -> int:
     """The device number is the byte stored at the target address (e.g. INPUT BYTE X'F1')."""
-    return st.memory.read_byte(effective_address(st, inst))
+    return _operand_byte(st, inst)
 
 
 def td(st: MachineState, inst: DecodedInst) -> None:
@@ -210,6 +253,51 @@ def lps(st: MachineState, inst: DecodedInst) -> None:
     address = effective_address(st, inst)
     st.registers.SW = st.memory.read_word(address)
     st.registers.PC = st.memory.read_word(address + 3)
+
+
+def explain(st: MachineState, inst: DecodedInst, text: str) -> dict:
+    """
+    Describe, without side effects, how ``inst`` finds its operand with the
+    current register values: the address field, what is added to it (PC, B,
+    X), the target address and, unless immediate, the operand found there.
+    Used by the effective-address panel.
+    """
+    fields = inst.fields
+    info: dict = {
+        "pc": inst.pc, "length": inst.length, "raw": f"{inst.raw:0{inst.length * 2}X}",
+        "mnemonic": inst.mnemonic, "text": text, "fields": dict(fields),
+    }
+    if inst.mnemonic is None or "address" not in fields:
+        return info
+    regs, memory = st.registers, st.memory
+    mode = fields.get("mode", SIMPLE)
+    base = fields.get("base", DIRECT)
+    mask = fields.get("mask") or 0xFFFFFF
+    terms = [{"name": "disp" if base else "address", "value": fields["address"]}]
+    if base == PC_RELATIVE:
+        terms.append({"name": "PC", "value": inst.pc + inst.length})
+    elif base == BASE_RELATIVE:
+        terms.append({"name": "B", "value": regs.B})
+    if fields["x"]:
+        terms.append({"name": "X", "value": regs.X})
+    ta = sum(t["value"] for t in terms) & mask
+    info.update(mode={SIMPLE: "simple", IMMEDIATE: "immediate", INDIRECT: "indirect"}[mode],
+                base={DIRECT: "direct", PC_RELATIVE: "pc", BASE_RELATIVE: "base"}[base],
+                sic="mode" not in fields or fields.get("sic", 0) == 1,
+                terms=terms, ta=ta)
+    try:
+        if mode == IMMEDIATE:
+            info["value"] = ta
+        else:
+            address = ta
+            if mode == INDIRECT:
+                address = int.from_bytes(memory.peek(ta, 3), "big") & mask
+                info["indirect_address"] = address
+            info["operand_address"] = address
+            info["value"] = int.from_bytes(memory.peek(address, 3), "big")
+    except IndexError:
+        info["out_of_range"] = True
+    return info
 
 
 HANDLERS: dict[str, Callable[[MachineState, DecodedInst], None]] = {

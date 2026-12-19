@@ -77,8 +77,8 @@ def test_copy_program_through_the_api(api):
     ok(api, "assemble", source=examples.load("copy"))
     ok(api, "set_input", text="ABC\\0\\0")
     result = ok(api, "run")
-    assert result["reason"] == "halted"  # RSUB to the monitor's J * at address 0
-    assert result["pc"] == 0
+    assert result["reason"] == "halted"  # RSUB to the monitor's J * (L points there)
+    assert result["pc"] == 0x7FFD
     assert result["output"] == "ABCEOF"
     assert result["input_remaining"] == 0
 
@@ -150,3 +150,27 @@ def test_running_off_the_end_of_memory_is_reported_as_a_fault(api):
     ok(api, "assemble", source="P START 7FF8\nF LDA Z\nZ WORD 0\n END F\n")
     view = ok(api, "run", max_steps=10)
     assert view["reason"] == "error" and "memory" in view["error"]
+
+
+def test_memory_changes_are_synced_after_long_and_fast_runs(api):
+    # Writes a word per iteration at increasing addresses: more events than the trace keeps.
+    source = ("P START 1000\nF LDX ZERO\nL STX BUF,X\n TIX N\n JLT L\n J *\n"
+              "ZERO WORD 0\nN WORD 4000\nBUF RESB 4100\n END F\n")
+    shadow = bytearray(base64.b64decode(ok(api, "assemble", source=source)["view"]["memory_full"]))
+    for fast in (False, True):
+        ok(api, "reset")
+        view = ok(api, "run", max_steps=20_000, fast=fast)
+        for block in view["memory_blocks"]:
+            data = base64.b64decode(block["data"])
+            shadow[block["addr"]:block["addr"] + len(data)] = data
+        assert bytes(shadow) == base64.b64decode(ok(api, "view", full=True)["memory_full"])
+
+
+def test_switching_to_sicxe(api):
+    result = ok(api, "set_isa", isa="sicxe")
+    assert result["hello"]["describe"]["isa"]["id"] == "sicxe"
+    assert "copy" in ok(api, "examples")
+    ok(api, "assemble", source=ok(api, "example", name="copy"))
+    view = ok(api, "step")
+    assert view["next"]["mnemonic"] == "LDB" and view["next"]["mode"] == "immediate"
+    assert not call(api, "set_isa", isa="z80")["ok"]

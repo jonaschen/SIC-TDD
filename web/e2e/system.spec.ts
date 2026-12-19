@@ -52,3 +52,21 @@ test("the loader relocates a program and it still runs", async ({ page }) => {
   await expect(page.getByTestId("status")).toContainText("程式已停止");
   await expect(page.getByTestId("reg-PC")).toContainText("003006"); // the relocated J *
 });
+
+test("SIC/XE: switch ISA, run Beck's XE COPY and see the effective address", async ({ page }) => {
+  await sandbox(page);
+  await page.getByTestId("isa").selectOption("sicxe");
+  await expect(page.locator(".cm-content")).toContainText("+JSUB");
+  await expect(page.getByTestId("reg-B")).toBeVisible();
+  await page.getByTestId("switch-ea").click();
+  await page.getByTestId("step").click(); // STL RETADR -> next is LDB #LENGTH
+  await expect(page.getByTestId("ea-formula")).toContainText("PC");
+  await expect(page.getByTestId("ea-ta")).toContainText("00033");
+  await page.getByTestId("input").fill("XE\\0\\0");
+  await page.getByTestId("reset").click();
+  await page.getByTestId("run").click();
+  await expect(page.getByTestId("output")).toHaveText("XEEOF");
+  await page.reload(); // the ISA choice is remembered
+  await expect(page.getByTestId("banner")).toBeHidden({ timeout: 45_000 });
+  await expect(page.getByTestId("isa")).toHaveValue("sicxe");
+});

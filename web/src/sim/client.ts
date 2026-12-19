@@ -58,6 +58,7 @@ export class SimClient {
   setBreakpoints = (addresses: number[]) => this.call<number[]>("set_breakpoints", { addresses });
   setInput = (text: string) => this.call<View>("set_input", { text });
   examples = () => this.call<string[]>("examples");
+  setIsa = (isa: string) => this.call<{ hello: Hello; view: View }>("set_isa", { isa });
   example = (name: string) => this.call<string>("example", { name });
   check = (source: string, spec: CheckSpec) => this.call<CheckReport>("check", { source, spec });
 }

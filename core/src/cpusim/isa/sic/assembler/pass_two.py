@@ -99,8 +99,10 @@ class PassTwoResult:
 
 
 class PassTwo:
-    def __init__(self):
-        self.optab = OpcodeTable()
+    def __init__(self, optab: OpcodeTable | None = None):
+        self.optab = optab or OpcodeTable()
+        self.relocatable = False
+        self._pending_m: str | None = None  # M record requested by the statement just encoded
 
     def run(
         self, symtab: SymbolTable, pass_one: PassOneResult, errors: list[AssemblyError]
@@ -113,7 +115,7 @@ class PassTwo:
         steps: list[PassTwoStep] = []
         modifications: list[str] = []
         writer = TextRecordWriter()
-        relocatable = pass_one.start_address == 0
+        relocatable = self.relocatable = pass_one.start_address == 0
 
         for line in pass_one.lines:
             mnemonic = (line.mnemonic or "").upper()
@@ -129,9 +131,8 @@ class PassTwo:
                 code[line.lineno] = data
                 step.code = data.hex().upper()
                 step.pieces = writer.add_unit(line.address, data)
-                if relocatable and self._has_address(mnemonic):
-                    # The address field: the low 16 bits (4 half-bytes) after the opcode.
-                    step.modification = f"M{line.address + 1:06X}04"
+                step.modification = self._modification(line, mnemonic)
+                if step.modification:
                     modifications.append(step.modification)
             elif mnemonic in ("RESW", "RESB"):
                 writer.flush()
@@ -151,8 +152,18 @@ class PassTwo:
         program = "\n".join([header, *writer.records, *modifications, end])
         return PassTwoResult(code, program, steps, relocatable)
 
-    def _has_address(self, mnemonic: str) -> bool:
-        return self.optab.is_mnemonic(mnemonic) and mnemonic not in NO_OPERAND
+    def _modification(self, line: SourceLine, mnemonic: str) -> str | None:
+        """
+        The M record for this statement, if the loader must relocate it. In a
+        relocatable SIC program that is every instruction's 16-bit address
+        field (the 4 half-bytes after the opcode), and every WORD holding an address.
+        """
+        record, self._pending_m = self._pending_m, None
+        if record:
+            return record
+        if self.relocatable and self.optab.is_mnemonic(mnemonic) and mnemonic not in NO_OPERAND:
+            return f"M{line.address + 1:06X}04"
+        return None
 
     def _encode(self, line: SourceLine, mnemonic: str, symtab: SymbolTable) -> bytes:
         operand = line.operand
@@ -165,6 +176,11 @@ class PassTwo:
             if mnemonic == "BYTE":
                 return encode_byte_operand(operand or "")
             if mnemonic == "WORD":
+                if operand and not operand.lstrip("-").isdigit() and symtab.has_symbol(operand):
+                    # The address of a symbol (a pointer); relocated like any other address.
+                    if self.relocatable:
+                        self._pending_m = f"M{line.address:06X}06"
+                    return symtab.get_address(operand).to_bytes(3, "big")
                 return encode_word_operand(operand or "")
         except AssemblyError:
             raise

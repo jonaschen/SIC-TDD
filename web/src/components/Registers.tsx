@@ -3,12 +3,17 @@ import { useStore } from "../store";
 import { useT } from "./useT";
 
 const RADIXES: Radix[] = ["hex", "dec", "bin"];
-const SIC_REGISTERS = ["A", "X", "L", "PC", "SW"];
+// Registers shown per ISA (SIC/XE adds B, S, T and the 48-bit float register F).
+const SHOWN: Record<string, string[]> = {
+  sic: ["A", "X", "L", "PC", "SW"],
+  sicxe: ["A", "X", "L", "B", "S", "T", "F", "PC", "SW"],
+};
 
 export function Registers() {
   const t = useT();
   const { view, hello, radix, setRadix, changedRegs } = useStore();
-  const specs = hello?.describe.isa.registers.filter((r) => SIC_REGISTERS.includes(r.name)) ?? [];
+  const shown = SHOWN[hello?.describe.isa.id ?? "sic"] ?? SHOWN.sic;
+  const specs = shown.map((name) => hello?.describe.isa.registers.find((r) => r.name === name)).filter((r) => !!r);
 
   return (
     <section className="panel registers" data-testid="registers">

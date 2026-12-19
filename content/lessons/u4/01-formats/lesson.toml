@@ -1,0 +1,58 @@
+id = "u4-01-formats"
+order = 1
+isa = "sicxe"
+title = { "zh-TW" = "SIC/XE：更多暫存器與指令格式", en = "SIC/XE: more registers and instruction formats" }
+summary = { "zh-TW" = "B、S、T、F 暫存器，以及 1–4 位元組的四種指令格式。", en = "Registers B, S, T, F and the four instruction formats of 1–4 bytes." }
+program = "regs.asm"
+panels = ["ea", "registers", "assembler"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "watch"
+section = "watch"
+notes = [{ line = 4, section = "note-addr" }, { line = 7, section = "note-compr" }]
+
+[[steps]]
+type = "predict"
+section = "predict-addr"
+stop_at_line = 4
+answer = { register = "A", format = "dec" }
+explain = "predict-addr-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-size"
+choices = [
+  { "zh-TW" = "1 個位元組", en = "1 byte" },
+  { "zh-TW" = "2 個位元組", en = "2 bytes" },
+  { "zh-TW" = "3 個位元組", en = "3 bytes" },
+  { "zh-TW" = "4 個位元組", en = "4 bytes" },
+]
+answer = 1
+explain = "quiz-size-explain"
+
+[[steps]]
+type = "exercise"
+section = "task"
+starter = "starter.asm"
+solution = "solution.asm"
+hints = ["hint-1", "hint-2"]
+static = [
+  { type = "uses_mnemonic", mnemonic = "TIXR" },
+  { type = "uses_mnemonic", mnemonic = "ADDR" },
+  { type = "not_uses_mnemonic", mnemonic = "ADD" },
+]
+
+[[steps.runs]]
+checks = [{ type = "halts" }, { type = "memory_word", symbol = "TOTAL", equals = 55 }]
+
+[[steps.runs]]
+setup = [{ symbol = "N", word = 1 }]
+checks = [{ type = "memory_word", symbol = "TOTAL", equals = 1 }]
+
+[[steps.runs]]
+setup = [{ symbol = "N", word = 100 }]
+checks = [{ type = "memory_word", symbol = "TOTAL", equals = 5050 }]

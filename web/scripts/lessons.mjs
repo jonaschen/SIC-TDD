@@ -56,7 +56,7 @@ function compileLesson(dir) {
     }
     return out;
   });
-  return { id: meta.id, title: meta.title, summary: meta.summary, panels: meta.panels ?? null, steps };
+  return { id: meta.id, title: meta.title, summary: meta.summary, isa: meta.isa ?? "sic", panels: meta.panels ?? null, steps };
 }
 
 /** Datapath diagrams (content/datapaths/*.json), keyed by id. */

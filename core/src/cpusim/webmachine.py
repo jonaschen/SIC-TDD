@@ -1,8 +1,10 @@
 """
 The standard machine used by the web UI and by lesson checks: an input
 device (F1) and an output device (05), as in Beck's examples, plus a minimal
-monitor (``J *`` at address 0) so that programs which RSUB to their caller
-(L = 0) halt cleanly.
+monitor: a ``J *`` at the top of memory whose address is put in L before the
+program starts, so a program that returns to its caller (``RSUB`` in Beck's
+SIC COPY, ``J @RETADR`` in the SIC/XE version) ends there and halts cleanly,
+wherever it was loaded.
 """
 
 from __future__ import annotations
@@ -19,8 +21,11 @@ OUTPUT_DEVICE = 0x05
 # end of memory (IndexError from Memory).
 FAULTS = (IllegalInstruction, IndexError)
 
-# Per ISA: (address, word) of the monitor's idle loop.
-MONITOR = {"sic": (0, 0x3C0000)}
+# Per ISA: address and machine code of the monitor's idle loop (J to itself).
+MONITOR = {
+    "sic": (0x7FFD, bytes.fromhex("3C7FFD")),  # J 7FFD
+    "sicxe": (0xFFFFC, bytes.fromhex("3F1FFFFC")),  # +J FFFFC
+}
 
 
 def decode_escapes(text: str) -> str:
@@ -53,8 +58,9 @@ def prepare(
     session.breakpoints = breakpoints
     attach_devices(session, input_text)
     if session.isa_id in MONITOR:
-        address, word = MONITOR[session.isa_id]
-        session.memory.write_word(address, word)
+        address, code = MONITOR[session.isa_id]
+        session.memory.write_bytes(address, code)
+        session.registers.L = address
     if object_code:
         return session.load_object_code(object_code, load_address)
     return None

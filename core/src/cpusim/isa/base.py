@@ -124,6 +124,18 @@ class ISA(ABC):
         """
         return state.pc == pc_before
 
+    # --- Optional toolchain (assembler, loader, operand preview) ---
+
+    def assemble(self, source: str):
+        raise NotImplementedError(f"No assembler for ISA {self.id!r} yet.")
+
+    def loader(self, state: MachineState):
+        raise NotImplementedError(f"No object code loader for ISA {self.id!r} yet.")
+
+    def explain(self, state: MachineState, pc: int) -> dict[str, Any] | None:
+        """How the instruction at ``pc`` would find its operand (for UIs); None if unknown."""
+        return None
+
     @abstractmethod
     def describe(self) -> dict[str, Any]:
         """Static metadata for UIs: registers, memory geometry, instruction formats."""
