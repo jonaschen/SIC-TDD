@@ -1,0 +1,48 @@
+id = "u2-07-io"
+order = 7
+title = { "zh-TW" = "I/O：TD、RD、WD", en = "I/O: TD, RD and WD" }
+summary = { "zh-TW" = "測試裝置、讀寫一個位元組，寫出會印字的程式。", en = "Test a device, read and write bytes, and print text." }
+panels = ["registers", "console", "assembler"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "quiz"
+section = "quiz-td"
+choices = [
+  { "zh-TW" = "TD 會把裝置清空", en = "TD clears the device" },
+  { "zh-TW" = "裝置可能還沒準備好，必須等它就緒才能傳資料", en = "The device may not be ready; data can only move when it is" },
+  { "zh-TW" = "TD 會設定裝置編號", en = "TD selects the device number" },
+  { "zh-TW" = "沒有原因，可以省略", en = "No reason; it can be omitted" },
+]
+answer = 1
+explain = "quiz-td-explain"
+
+[[steps]]
+type = "exercise"
+section = "task-print"
+starter = "print-starter.asm"
+solution = "print-solution.asm"
+hints = ["hint-print-1", "hint-print-2"]
+static = [{ type = "uses_mnemonic", mnemonic = "WD" }, { type = "uses_mnemonic", mnemonic = "TD" }]
+
+[[steps.runs]]
+checks = [{ type = "halts" }, { type = "output", equals = "SIC!" }]
+
+[[steps]]
+type = "exercise"
+section = "task-echo"
+starter = "echo-starter.asm"
+solution = "echo-solution.asm"
+hints = ["hint-echo-1", "hint-echo-2"]
+static = [{ type = "uses_mnemonic", mnemonic = "RD" }]
+
+[[steps.runs]]
+input = "hello\\0"
+checks = [{ type = "halts" }, { type = "output", equals = "hello" }]
+
+[[steps.runs]]
+input = "\\0"
+checks = [{ type = "halts" }, { type = "output", equals = "" }]

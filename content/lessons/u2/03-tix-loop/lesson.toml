@@ -1,0 +1,41 @@
+id = "u2-03-tix-loop"
+order = 3
+title = { "zh-TW" = "用 TIX 寫迴圈", en = "Loops with TIX" }
+summary = { "zh-TW" = "X 當計數器，TIX 一次完成「加一並比較」。", en = "X as a counter: TIX increments and compares in one go." }
+program = "count.asm"
+panels = ["registers", "memory", "assembler"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "watch"
+section = "watch"
+notes = [{ line = 3, section = "note-tix" }, { line = 4, section = "note-jlt" }]
+
+[[steps]]
+type = "predict"
+section = "predict-x"
+stop_at_line = 3
+answer = { register = "X", format = "dec" }
+explain = "predict-x-explain"
+
+[[steps]]
+type = "exercise"
+section = "task"
+starter = "starter.asm"
+solution = "solution.asm"
+hints = ["hint-1", "hint-2", "hint-3"]
+static = [{ type = "uses_mnemonic", mnemonic = "TIX" }]
+
+[[steps.runs]]
+checks = [{ type = "halts" }, { type = "memory_word", symbol = "TOTAL", equals = 55 }]
+
+[[steps.runs]]
+setup = [{ symbol = "N", word = 1 }]
+checks = [{ type = "memory_word", symbol = "TOTAL", equals = 1 }]
+
+[[steps.runs]]
+setup = [{ symbol = "N", word = 100 }]
+checks = [{ type = "halts" }, { type = "memory_word", symbol = "TOTAL", equals = 5050 }]

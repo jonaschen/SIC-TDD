@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { Lang, MessageKey } from "./i18n";
+import type { CheckReport, CheckSpec } from "./lessons/types";
 import { SimClient } from "./sim/client";
 import type { Radix } from "./sim/format";
 import { lineToAddress } from "./sim/lines";
@@ -40,7 +41,15 @@ interface State {
   fast: boolean; // full-speed runs skip event recording (no undo)
 
   init(): Promise<void>;
-  setSource(source: string): void;
+  /** Replace the editor contents; `persist` saves it as the sandbox program. */
+  setSource(source: string, persist?: boolean): void;
+  /** Load a program into the editor (not the sandbox copy) and assemble it. */
+  loadProgram(source: string): Promise<void>;
+  /** Back to the sandbox program saved in localStorage. */
+  loadSandbox(): Promise<void>;
+  /** Run until the PC reaches the instruction on `line` (no-op if already there). */
+  runToLine(line: number): Promise<void>;
+  check(source: string, spec: CheckSpec): Promise<CheckReport | null>;
   loadExample(name: string): Promise<void>;
   assemble(): Promise<void>;
   reset(): Promise<void>;
@@ -91,6 +100,21 @@ export const useStore = create<State>((set, get) => {
     return null;
   }
 
+  let initPromise: Promise<void> | null = null;
+
+  async function initialise() {
+    client = new SimClient();
+    try {
+      const hello = await client.ready;
+      const examples = await client.examples();
+      set({ hello, examples, phase: "ready", status: { key: "status.noProgram", tone: "info" } });
+      if (get().source) await get().assemble();
+      else await get().loadExample("copy");
+    } catch (error) {
+      set({ phase: "error", status: { key: "status.error", detail: String(error), tone: "error" } });
+    }
+  }
+
   async function syncBreakpoints() {
     const { assembly, breakpointLines } = get();
     if (!client || !assembly?.ok) return;
@@ -119,23 +143,52 @@ export const useStore = create<State>((set, get) => {
     speed: 0,
     fast: false,
 
-    async init() {
-      if (client) return;
-      client = new SimClient();
+    init() {
+      initPromise ??= initialise();
+      return initPromise;
+    },
+
+    setSource(source, persist = true) {
+      if (persist) localStorage.setItem(STORAGE_KEY, source);
+      set({ source, dirty: true, status: { key: "status.dirty", tone: "warn" } });
+    },
+
+    async loadProgram(source) {
+      get().stop();
+      set({ source, dirty: true, breakpointLines: new Set() });
+      await get().assemble();
+    },
+
+    async loadSandbox() {
+      await get().init();
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) await get().loadProgram(saved);
+      else await get().loadExample("copy");
+    },
+
+    async runToLine(line) {
+      const { assembly, view } = get();
+      if (!client || !assembly?.ok) return;
+      const address = lineToAddress(assembly.listing).get(line);
+      if (address === undefined || view?.pc === address) return;
       try {
-        const hello = await client.ready;
-        const examples = await client.examples();
-        set({ hello, examples, phase: "ready", status: { key: "status.noProgram", tone: "info" } });
-        if (get().source) await get().assemble();
-        else await get().loadExample("copy");
+        await client.setBreakpoints([address]);
+        applyView(await client.run(10_000, false), { status: { key: "status.ready", tone: "ok" } });
       } catch (error) {
-        set({ phase: "error", status: { key: "status.error", detail: String(error), tone: "error" } });
+        fail(error);
+      } finally {
+        await syncBreakpoints();
       }
     },
 
-    setSource(source) {
-      localStorage.setItem(STORAGE_KEY, source);
-      set({ source, dirty: true, status: { key: "status.dirty", tone: "warn" } });
+    async check(source, spec) {
+      if (!client) return null;
+      try {
+        return await client.check(source, spec);
+      } catch (error) {
+        fail(error);
+        return null;
+      }
     },
 
     async loadExample(name) {

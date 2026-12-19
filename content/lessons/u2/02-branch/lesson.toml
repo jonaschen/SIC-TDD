@@ -1,0 +1,52 @@
+id = "u2-02-branch"
+order = 2
+title = { "zh-TW" = "比較與條件跳躍", en = "Comparison and conditional jumps" }
+summary = { "zh-TW" = "COMP 設定條件碼，JEQ / JLT / JGT 依條件碼決定是否跳躍。", en = "COMP sets the condition code; JEQ / JLT / JGT jump on it." }
+program = "compare.asm"
+panels = ["registers", "memory", "assembler"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "predict"
+section = "predict-cc"
+stop_at_line = 3
+answer = { cc = true }
+explain = "predict-cc-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-jgt"
+choices = [
+  { "zh-TW" = "JEQ", en = "JEQ" },
+  { "zh-TW" = "JLT", en = "JLT" },
+  { "zh-TW" = "JGT", en = "JGT" },
+  { "zh-TW" = "J", en = "J" },
+]
+answer = 2
+explain = "quiz-jgt-explain"
+
+[[steps]]
+type = "exercise"
+section = "task"
+starter = "starter.asm"
+solution = "solution.asm"
+hints = ["hint-1", "hint-2"]
+static = [{ type = "uses_mnemonic", mnemonic = "COMP" }]
+
+[[steps.runs]]
+checks = [{ type = "halts" }, { type = "memory_word", symbol = "BIG", equals = 8 }]
+
+[[steps.runs]]
+setup = [{ symbol = "P", word = 9 }, { symbol = "Q", word = 2 }]
+checks = [{ type = "memory_word", symbol = "BIG", equals = 9 }]
+
+[[steps.runs]]
+setup = [{ symbol = "P", word = -4 }, { symbol = "Q", word = -7 }]
+checks = [{ type = "memory_word", symbol = "BIG", equals = -4 }]
+
+[[steps.runs]]
+setup = [{ symbol = "P", word = 5 }, { symbol = "Q", word = 5 }]
+checks = [{ type = "memory_word", symbol = "BIG", equals = 5 }]

@@ -1,0 +1,50 @@
+id = "u1-01-memory"
+order = 1
+title = { "zh-TW" = "記憶體、位元組與字組", en = "Memory, bytes and words" }
+summary = { "zh-TW" = "SIC 的記憶體如何編址，一個字組怎麼存。", en = "How SIC memory is addressed and how a word is stored." }
+program = "example.asm"
+panels = ["registers", "memory"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "quiz"
+section = "quiz-word"
+choices = [
+  { "zh-TW" = "1 個位元組", en = "1 byte" },
+  { "zh-TW" = "2 個位元組", en = "2 bytes" },
+  { "zh-TW" = "3 個位元組", en = "3 bytes" },
+  { "zh-TW" = "4 個位元組", en = "4 bytes" },
+]
+answer = 2
+explain = "quiz-word-explain"
+
+[[steps]]
+type = "watch"
+section = "watch"
+notes = [
+  { line = 2, section = "note-lda" },
+  { line = 3, section = "note-sta" },
+  { line = 4, section = "note-j" },
+]
+
+[[steps]]
+type = "predict"
+section = "predict-copy"
+stop_at_line = 3
+answer = { symbol = "COPY", format = "dec" }
+explain = "predict-copy-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-endian"
+choices = [
+  { "zh-TW" = "00", en = "00" },
+  { "zh-TW" = "05", en = "05" },
+  { "zh-TW" = "50", en = "50" },
+  { "zh-TW" = "15", en = "15" },
+]
+answer = 1
+explain = "quiz-endian-explain"

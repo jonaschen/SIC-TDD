@@ -1,0 +1,44 @@
+id = "u1-02-cycle"
+order = 2
+title = { "zh-TW" = "暫存器與取指—執行循環", en = "Registers and the fetch–execute cycle" }
+summary = { "zh-TW" = "PC 如何帶著 CPU 一條一條往下執行。", en = "How the PC walks the CPU through a program." }
+program = "cycle.asm"
+panels = ["registers", "memory"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "watch"
+section = "watch"
+notes = [
+  { line = 2, section = "note-fetch" },
+  { line = 3, section = "note-add" },
+]
+
+[[steps]]
+type = "predict"
+section = "predict-pc"
+stop_at_line = 3
+answer = { register = "PC", format = "hex" }
+explain = "predict-pc-explain"
+
+[[steps]]
+type = "predict"
+section = "predict-a"
+stop_at_line = 4
+answer = { register = "A", format = "dec" }
+explain = "predict-a-explain"
+
+[[steps]]
+type = "quiz"
+section = "quiz-halt"
+choices = [
+  { "zh-TW" = "J 是一條專門的停機指令", en = "J is a dedicated halt instruction" },
+  { "zh-TW" = "它跳回自己的位址，PC 從此不再改變", en = "It jumps to its own address, so the PC never changes again" },
+  { "zh-TW" = "它把 PC 清除為 0", en = "It clears the PC to 0" },
+  { "zh-TW" = "它會觸發中斷", en = "It raises an interrupt" },
+]
+answer = 1
+explain = "quiz-halt-explain"

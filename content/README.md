@@ -1,0 +1,71 @@
+# 課程內容 / Course content
+
+課程是資料，不是程式碼：新增或修改一課不需要改任何 TypeScript 或 Python。
+
+```
+content/lessons/
+  units.toml                 單元列表（id、順序、雙語標題與簡介）
+  u1/01-memory/
+    lesson.toml              這一課的步驟
+    zh-TW.md                 文字（必要）
+    en.md                    英文文字（選用，缺少時顯示中文）
+    example.asm              步驟用到的程式
+```
+
+## lesson.toml
+
+```toml
+id = "u1-01-memory"          # 全課程唯一
+order = 1                    # 單元內的順序
+title = { "zh-TW" = "…", en = "…" }
+summary = { "zh-TW" = "…", en = "…" }
+program = "example.asm"      # watch / predict 步驟的預設程式（可在步驟中用 program 覆寫）
+panels = ["registers", "memory"]   # 右側面板：registers / memory / console / assembler
+
+[[steps]]
+type = "read"                # 純文字
+section = "intro"            # 對應 Markdown 的 {#intro}
+```
+
+| type | 欄位 |
+|---|---|
+| `read` | `section` |
+| `watch` | `section`、`notes = [{ line = 3, section = "…" }]`（PC 停在該行時顯示） |
+| `predict` | `section`、`stop_at_line`（先執行到這一行）、`answer`、`explain` |
+| `quiz` | `section`、`choices = [{ "zh-TW" = "…", en = "…" }, …]`、`answer`（從 0 起算）、`explain` |
+| `exercise` | `section`、`starter`、`solution`、`hints = ["…"]`、`static`、`[[steps.runs]]` |
+
+`predict` 的 `answer`：`{ register = "PC", format = "hex" }`、`{ symbol = "COPY", format = "dec" }`
+（記憶體字組）或 `{ cc = true }`（條件碼）。學生送出答案後，程式會執行**一條**指令再比對。
+
+### 練習的自動檢查
+
+```toml
+static = [{ type = "uses_mnemonic", mnemonic = "TIX" }]     # 或 not_uses_mnemonic
+
+[[steps.runs]]                       # 每個 run 是一次全新的執行
+setup = [{ symbol = "N", word = 100 }]   # 也可用 offset、byte、text
+input = "hello\\0"                   # 輸入裝置 F1 的內容（\0 = 位元組 00）
+max_steps = 10000
+checks = [
+  { type = "halts" },
+  { type = "memory_word", symbol = "TOTAL", equals = 5050 },
+  # register / memory_bytes（text 或 hex）/ output / max_executed
+]
+```
+
+**一定要用不同的 setup 多測幾次**，避免學生把答案寫死。
+
+## Markdown
+
+以 `## 標題 {#id}` 切成多個段落，`section`、`explain`、`hints`、`notes` 都引用這些 id。
+標題可以留空：`## {#hint-1}`。
+
+## 驗證
+
+```bash
+cd core && pytest tests/lessons
+```
+
+測試會檢查：所有引用的段落、檔案與行號都存在；程式都能組譯；
+**參考解答通過自己的檢查，起始程式則不通過**。參考解答不會被打包進網頁。

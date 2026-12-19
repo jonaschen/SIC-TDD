@@ -18,8 +18,7 @@ import json
 from collections.abc import Callable
 from typing import Any
 
-from . import __version__
-from .devices import ConsoleInputDevice, ConsoleOutputDevice
+from . import __version__, webmachine
 from .isa import IllegalInstruction, available_isas
 from .microarch import available_microarchs
 from .session import Session
@@ -28,14 +27,8 @@ API_VERSION = 1
 BLOCK = 256  # granularity of memory change reports, in bytes
 MAX_VIEW_EVENTS = 200  # recent events included in a view (for highlighting)
 
-# Standard devices of the web machine (the numbers used by Beck's examples).
-INPUT_DEVICE = 0xF1
-OUTPUT_DEVICE = 0x05
-
-# A minimal "operating system": address 0 holds ``J *``. Programs such as
-# Beck's COPY end with RSUB to their caller (L = 0) and so halt cleanly there.
-# A program loaded at address 0 simply overwrites it.
-MONITOR = {"sic": (0, 0x3C0000)}
+INPUT_DEVICE = webmachine.INPUT_DEVICE
+OUTPUT_DEVICE = webmachine.OUTPUT_DEVICE
 
 
 class Api:
@@ -43,7 +36,7 @@ class Api:
         self.session = Session(isa=isa, microarch=microarch)
         self._object_code: str | None = None
         self._input_text = ""
-        self._attach_devices()
+        webmachine.attach_devices(self.session)
         self._shadow = b""
 
     # --- Dispatch ---
@@ -76,6 +69,7 @@ class Api:
             "set_input": self.set_input,
             "examples": self.examples,
             "example": self.example,
+            "check": self.check,
         }
 
     # --- Methods ---
@@ -145,7 +139,7 @@ class Api:
         self._input_text = text
         keyboard = self.session.devices.get_device(INPUT_DEVICE)
         keyboard.reset()
-        keyboard.set_input(_decode_escapes(text))
+        keyboard.set_input(webmachine.decode_escapes(text))
         return self._view()
 
     def examples(self) -> list[str]:
@@ -158,24 +152,16 @@ class Api:
 
         return examples.load(name)
 
+    def check(self, source: str, spec: dict[str, Any]) -> dict[str, Any]:
+        """Grade a lesson exercise in fresh machines; the user's session is untouched."""
+        from .lessons.checks import grade
+
+        return grade(source, spec, isa=self.session.isa_id)
+
     # --- Helpers ---
 
-    def _attach_devices(self) -> None:
-        keyboard = ConsoleInputDevice()
-        keyboard.set_input(_decode_escapes(self._input_text))
-        self.session.devices.add_device(INPUT_DEVICE, keyboard)
-        self.session.devices.add_device(OUTPUT_DEVICE, ConsoleOutputDevice())
-
     def _reload(self) -> None:
-        breakpoints = self.session.breakpoints
-        self.session.reset()
-        self.session.breakpoints = breakpoints
-        self._attach_devices()
-        if self.session.isa_id in MONITOR:
-            address, word = MONITOR[self.session.isa_id]
-            self.session.memory.write_word(address, word)
-        if self._object_code:
-            self.session.load_object_code(self._object_code)
+        webmachine.prepare(self.session, self._object_code, self._input_text)
 
     def _view(self, full: bool = False) -> dict[str, Any]:
         session = self.session
@@ -183,8 +169,8 @@ class Api:
         view: dict[str, Any] = {
             **session.snapshot(),
             "events": session.drain_events()[-MAX_VIEW_EVENTS:],
-            "output": session.devices.get_device(OUTPUT_DEVICE).get_output(),
-            "input_remaining": len(session.devices.get_device(INPUT_DEVICE).snapshot()),
+            "output": webmachine.output_text(session),
+            "input_remaining": webmachine.input_remaining(session),
             "breakpoints": sorted(session.breakpoints),
         }
         if full or len(self._shadow) != len(memory):
@@ -203,10 +189,3 @@ class Api:
 def _b64(data: bytes) -> str:
     return base64.b64encode(data).decode("ascii")
 
-
-def _decode_escapes(text: str) -> str:
-    r"""Let users type ``\0`` / ``\n`` / ``\xNN`` in the input box."""
-    try:
-        return text.encode("latin-1", "backslashreplace").decode("unicode_escape")
-    except UnicodeDecodeError:
-        return text

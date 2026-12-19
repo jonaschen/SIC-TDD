@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
 async function ready(page: Page) {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("cpusim.mode")) localStorage.setItem("cpusim.mode", "sandbox");
+  });
   await page.goto("/");
   await expect(page.getByTestId("banner")).toBeHidden({ timeout: 45_000 });
   // The COPY example is loaded and assembled on first visit.

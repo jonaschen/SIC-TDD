@@ -1,0 +1,36 @@
+id = "u2-01-arith"
+order = 1
+title = { "zh-TW" = "算術：SUB、MUL、DIV 與負數", en = "Arithmetic: SUB, MUL, DIV and negative numbers" }
+summary = { "zh-TW" = "24 位元補數表示法，以及整數除法。", en = "24-bit two's complement and integer division." }
+program = "negative.asm"
+panels = ["registers", "memory", "assembler"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "predict"
+section = "predict-negative"
+stop_at_line = 3
+answer = { register = "A", format = "dec" }
+explain = "predict-negative-explain"
+
+[[steps]]
+type = "exercise"
+section = "task"
+starter = "starter.asm"
+solution = "solution.asm"
+hints = ["hint-1", "hint-2"]
+static = [{ type = "uses_mnemonic", mnemonic = "DIV" }]
+
+[[steps.runs]]
+checks = [{ type = "halts" }, { type = "memory_word", symbol = "AVG", equals = 4 }]
+
+[[steps.runs]]
+setup = [{ symbol = "X", word = 10 }, { symbol = "Y", word = 10 }, { symbol = "Z", word = 11 }]
+checks = [{ type = "memory_word", symbol = "AVG", equals = 10 }]
+
+[[steps.runs]]
+setup = [{ symbol = "X", word = -3 }, { symbol = "Y", word = -6 }, { symbol = "Z", word = -9 }]
+checks = [{ type = "memory_word", symbol = "AVG", equals = -6 }]

@@ -108,15 +108,31 @@ or limit), `undo(n)`, `reset()`, `snapshot()`, `read_memory()`, `drain_events()`
 
 `Api.handle(request_json) -> response_json` is what the browser calls through Pyodide.
 Methods: `hello`, `assemble`, `reset`, `step`, `run`, `undo`, `view`, `set_breakpoints`,
-`set_input`, `examples`, `example`. State-changing methods return a *view* (registers,
+`set_input`, `examples`, `example`, `check` (grade an exercise, §8). State-changing methods return a *view* (registers,
 counters, recent events, device output, changed memory blocks); the full memory image is
 only sent after a reset or load. Illegal instructions are reported as `reason: "error"`
 together with the state. The web machine attaches an input device (`F1`) and an output
 device (`05`), and keeps `J *` at address 0 as a minimal monitor.
 
-## 8. Testing
+## 8. Lessons (`lessons/`, `content/lessons/`)
+
+Lessons are data, not code: TOML metadata and steps, Markdown text split into sections by
+`## Title {#id}`, and `.asm` programs (format: `content/README.md`). `lessons.content`
+loads and validates them; the web build compiles them into one JSON bundle with the
+Markdown pre-rendered.
+
+`lessons.checks.grade(source, spec)` assembles the learner's program, applies the static
+checks, then performs each run in a fresh `Session` on the web machine (setup values poked
+at symbols, device input, fast mode with a step limit) and evaluates its checks. Results
+are `{code, ok, params, check, run}` so that every message is localized in the UI rather
+than in Python. Grading happens in the same core that runs the program, so what the
+learner sees when running is exactly what is graded.
+
+## 9. Testing
 
 - pytest suite under `core/tests`, mirroring `src/`; run with `cd core && pytest`.
 - Property-style test: random programs run *k* steps then undo *k* steps must restore the
   exact initial registers and memory.
-- CI (`.github/workflows/core.yml`) runs ruff and pytest on Python 3.11–3.13.
+- CI (`.github/workflows/core.yml`) runs ruff and pytest on Python 3.11–3.14.
+- `tests/lessons/test_content.py` validates the course itself: every reference solution
+  passes, every starter fails, and every referenced section, file and line exists.

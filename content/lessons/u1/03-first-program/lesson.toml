@@ -1,0 +1,24 @@
+id = "u1-03-first-program"
+order = 3
+title = { "zh-TW" = "第一個程式：三數相加", en = "Your first program: adding three numbers" }
+summary = { "zh-TW" = "用 LDA、ADD、STA 寫出完整程式，並通過自動檢查。", en = "Write a complete program with LDA, ADD and STA and pass the checks." }
+panels = ["registers", "memory", "assembler"]
+
+[[steps]]
+type = "read"
+section = "intro"
+
+[[steps]]
+type = "exercise"
+section = "task"
+starter = "starter.asm"
+solution = "solution.asm"
+hints = ["hint-1", "hint-2"]
+static = [{ type = "uses_mnemonic", mnemonic = "ADD" }]
+
+[[steps.runs]]
+checks = [{ type = "halts" }, { type = "memory_word", symbol = "TOTAL", equals = 60 }]
+
+[[steps.runs]]
+setup = [{ symbol = "ALPHA", word = 100 }, { symbol = "BETA", word = -5 }, { symbol = "GAMMA", word = 7 }]
+checks = [{ type = "halts" }, { type = "memory_word", symbol = "TOTAL", equals = 102 }]
