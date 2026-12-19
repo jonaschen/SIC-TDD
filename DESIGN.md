@@ -104,7 +104,17 @@ use the same class with different parameters. Cache models will sit in front of 
 or limit), `undo(n)`, `reset()`, `snapshot()`, `read_memory()`, `drain_events()` and
 `describe()`. All return values are JSON-serializable, ready for the Pyodide bridge.
 
-## 7. Testing
+## 7. Web API (`api.py`)
+
+`Api.handle(request_json) -> response_json` is what the browser calls through Pyodide.
+Methods: `hello`, `assemble`, `reset`, `step`, `run`, `undo`, `view`, `set_breakpoints`,
+`set_input`, `examples`, `example`. State-changing methods return a *view* (registers,
+counters, recent events, device output, changed memory blocks); the full memory image is
+only sent after a reset or load. Illegal instructions are reported as `reason: "error"`
+together with the state. The web machine attaches an input device (`F1`) and an output
+device (`05`), and keeps `J *` at address 0 as a minimal monitor.
+
+## 8. Testing
 
 - pytest suite under `core/tests`, mirroring `src/`; run with `cd core && pytest`.
 - Property-style test: random programs run *k* steps then undo *k* steps must restore the

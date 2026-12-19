@@ -40,6 +40,20 @@ class Microarch(ABC):
     def step_instruction(self) -> StepResult:
         """Advance until the next instruction retires."""
 
+    def run_untraced(self, max_steps: int, breakpoints: set[int]) -> tuple[str, int]:
+        """
+        Run without recording events (no undo). Stops like ``Session.run``.
+        Models may override this with a faster loop; the default just steps.
+        Returns ``(reason, steps)``.
+        """
+        for steps in range(max_steps):
+            if steps and self.state.pc in breakpoints:
+                return "breakpoint", steps
+            self.step_instruction()
+            if self.halted:
+                return "halted", steps + 1
+        return "max_steps", max_steps
+
     def tick(self) -> StepResult:
         """Advance one clock cycle. Models with one cycle per instruction just step."""
         return self.step_instruction()

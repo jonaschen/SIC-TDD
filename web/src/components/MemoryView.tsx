@@ -1,0 +1,75 @@
+import { useEffect, useState } from "react";
+import { hex, printable } from "../sim/format";
+import { useStore } from "../store";
+import { useT } from "./useT";
+
+const ROW = 16;
+const ROWS = 16;
+const PAGE = ROW * ROWS;
+
+export function MemoryView() {
+  const t = useT();
+  const { memory, view, written, assembly } = useStore();
+  const [base, setBase] = useState(0x1000);
+  const [follow, setFollow] = useState(true);
+  const [input, setInput] = useState("1000");
+  const pc = view?.pc ?? -1;
+  const size = memory.length;
+
+  useEffect(() => {
+    if (follow && pc >= 0 && (pc < base || pc >= base + PAGE)) setBase(Math.floor(pc / PAGE) * PAGE);
+  }, [follow, pc, base]);
+
+  const symbolAt = new Map<number, string>();
+  for (const [name, address] of Object.entries(assembly?.symbols ?? {})) symbolAt.set(address, name);
+
+  const go = (address: number) => {
+    setFollow(false);
+    setBase(Math.max(0, Math.min(Math.floor(address / ROW) * ROW, Math.max(0, size - PAGE))));
+  };
+
+  const rows = [];
+  for (let r = 0; r < ROWS && base + r * ROW < size; r++) {
+    const start = base + r * ROW;
+    const cells = [];
+    const chars = [];
+    for (let i = 0; i < ROW; i++) {
+      const address = start + i;
+      const byte = memory[address] ?? 0;
+      const classes = [
+        address >= pc && address < pc + 3 ? "pc" : "",
+        written.has(address) ? "written" : "",
+        symbolAt.has(address) ? "sym" : "",
+      ].join(" ");
+      const title = `${hex(address, 4)}${symbolAt.has(address) ? ` ${symbolAt.get(address)}` : ""} = ${byte}`;
+      cells.push(<span key={i} className={`byte ${classes}`} title={title}>{hex(byte, 2)}</span>);
+      chars.push(printable(byte));
+    }
+    rows.push(
+      <div key={start} className="mem-row">
+        <span className="addr">{hex(start, 4)}</span>
+        <span className="bytes">{cells}</span>
+        <span className="chars">{chars.join("")}</span>
+      </div>,
+    );
+  }
+
+  return (
+    <section className="panel memory" data-testid="memory">
+      <header>
+        <h2>{t("panel.memory")}</h2>
+        <form className="goto" onSubmit={(e) => { e.preventDefault(); go(parseInt(input, 16) || 0); }}>
+          <input className="mono" value={input} onChange={(e) => setInput(e.target.value)} size={6} aria-label="address" />
+          <button type="submit">{t("memory.goto")}</button>
+          <button type="button" onClick={() => go(base - PAGE)}>↑</button>
+          <button type="button" onClick={() => go(base + PAGE)}>↓</button>
+        </form>
+        <label className="check">
+          <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} />
+          {t("memory.followPc")}
+        </label>
+      </header>
+      <div className="mem-grid mono">{size ? rows : null}</div>
+    </section>
+  );
+}
