@@ -62,7 +62,8 @@ def test_undo_restores_device_state():
     keyboard.set_input("hi")
     s.devices.add_device(0xF1, keyboard)
     s.devices.add_device(0xF2, screen)
-    s.load_program([0xD800F1, 0xDC00F2], 0x1000)  # RD F1 / WD F2
+    s.memory.write_bytes(0x1200, bytes([0xF1, 0xF2]))  # INPUT / OUTPUT device bytes
+    s.load_program([0xD81200, 0xDC1201], 0x1000)  # RD INPUT / WD OUTPUT
     s.registers.PC = 0x1000
     s.step(2)
     assert screen.get_output() == "h"

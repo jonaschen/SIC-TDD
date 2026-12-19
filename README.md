@@ -33,7 +33,7 @@ core/                     Python simulator core (package: cpusim)
     memory/               byte-addressable RAM (size / word size / byte order are parameters)
     devices.py            I/O devices and the device manager
     isa/                  ISA plug-ins: base interface + registry
-      sic/                SIC: opcode table, decoder, semantics, loader, assembler (Pass 1)
+      sic/                SIC: opcode table, decoder, semantics, loader, two-pass assembler, examples
     microarch/            microarchitecture plug-ins: base interface + functional model
     session.py            facade used by UIs, lessons and tests
   tests/                  pytest suite mirroring src/
